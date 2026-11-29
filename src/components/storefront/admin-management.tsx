@@ -180,12 +180,40 @@ function OrderManagement() {
   const collectionMutation = useMutation({
     mutationFn: (input: {
       orderId: string;
-      fulfillmentStatus: "ready_for_collection" | "collected";
-    }) => adminApi.updateOrderFulfillment(input.orderId, input.fulfillmentStatus),
+      fulfillmentStatus:
+        | "processing"
+        | "ready_for_dispatch"
+        | "shipped"
+        | "delivered"
+        | "ready_for_collection"
+        | "collected";
+      details?: {
+        courierName?: string;
+        waybillNumber?: string;
+        trackingUrl?: string;
+        trackingReference?: string;
+        fulfillmentNotes?: string;
+      };
+    }) => adminApi.updateOrderFulfillment(input.orderId, input.fulfillmentStatus, input.details),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "orders"] }),
   });
   const [waybills, setWaybills] = useState<Record<string, string>>({});
   const [waybillError, setWaybillError] = useState<string | null>(null);
+  const [couriers, setCouriers] = useState<Record<string, string>>({});
+  const [trackingNumbers, setTrackingNumbers] = useState<Record<string, string>>({});
+  const [trackingUrls, setTrackingUrls] = useState<Record<string, string>>({});
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const dispatchMutation = useMutation({
+    mutationFn: (input: {
+      orderId: string;
+      courierName: string;
+      waybillNumber: string;
+      trackingUrl: string;
+      fulfillmentNotes?: string;
+      resend?: boolean;
+    }) => adminApi.sendDispatchEmail(input.orderId, input),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["admin", "orders"] }),
+  });
   if (query.isPending)
     return (
       <section className="admin-card">
@@ -218,6 +246,9 @@ function OrderManagement() {
       ) : null}
       {collectionMutation.isError ? (
         <QueryError error={collectionMutation.error} action="Collection status update" />
+      ) : null}
+      {dispatchMutation.isError ? (
+        <QueryError error={dispatchMutation.error} action="Dispatch email" />
       ) : null}
       {waybillError ? <Feedback error>{waybillError}</Feedback> : null}
       {!query.data.orders.length ? (
@@ -273,7 +304,95 @@ function OrderManagement() {
                     {booking?.lastErrorCode ? ` · ${booking.lastErrorCode}` : ""}
                   </p>
                 )}
+                {order.fulfillmentMethod === "delivery" ? (
+                  <div className="mt-4 grid gap-3 rounded-md border border-border p-3 sm:grid-cols-2">
+                    {order.customerName ? <p className="text-sm"><strong>Customer:</strong> {order.customerName}</p> : null}
+                    {order.customerPhone ? <p className="text-sm"><strong>Phone:</strong> <a href={`tel:${order.customerPhone}`}>{order.customerPhone}</a></p> : null}
+                    {order.deliveryAddress ? (
+                      <p className="text-sm sm:col-span-2">
+                        <strong>Delivery:</strong>{" "}
+                        {[order.deliveryAddress.addressLine1, order.deliveryAddress.addressLine2, order.deliveryAddress.localArea, order.deliveryAddress.city, order.deliveryAddress.province, order.deliveryAddress.postalCode].filter(Boolean).join(", ")}
+                        {order.deliveryAddress.deliveryInstructions ? ` — ${order.deliveryAddress.deliveryInstructions}` : ""}
+                      </p>
+                    ) : null}
+                    {order.items?.length ? (
+                      <div className="text-sm sm:col-span-2">
+                        <strong>Products:</strong>
+                        <ul className="mt-1 space-y-1">
+                          {order.items.map((item) => (
+                            <li key={item.productId}>{item.name} × {item.quantity} — {(item.lineSubtotalCents / 100).toLocaleString("en-ZA", { style: "currency", currency: "ZAR" })}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                    <label className="text-sm">
+                      Courier name
+                      <input className="mt-1 min-h-10 w-full rounded-md border border-input px-3" value={couriers[order.id] ?? order.courierName ?? ""} onChange={(event) => setCouriers((current) => ({ ...current, [order.id]: event.target.value }))} />
+                    </label>
+                    <label className="text-sm">
+                      Waybill / tracking number
+                      <input className="mt-1 min-h-10 w-full rounded-md border border-input px-3" value={trackingNumbers[order.id] ?? order.waybillNumber ?? ""} onChange={(event) => setTrackingNumbers((current) => ({ ...current, [order.id]: event.target.value }))} />
+                    </label>
+                    <label className="text-sm sm:col-span-2">
+                      Tracking URL
+                      <input className="mt-1 min-h-10 w-full rounded-md border border-input px-3" type="url" placeholder="https://" value={trackingUrls[order.id] ?? ""} onChange={(event) => setTrackingUrls((current) => ({ ...current, [order.id]: event.target.value }))} />
+                    </label>
+                    <label className="text-sm sm:col-span-2">
+                      Fulfilment notes
+                      <textarea className="mt-1 min-h-20 w-full rounded-md border border-input px-3 py-2" value={notes[order.id] ?? order.fulfillmentNotes ?? ""} onChange={(event) => setNotes((current) => ({ ...current, [order.id]: event.target.value }))} />
+                    </label>
+                  </div>
+                ) : null}
                 <div className="mt-3 flex flex-wrap gap-2">
+                  {order.fulfillmentMethod === "delivery" && order.status === "paid" ? (
+                    <>
+                      {order.fulfillmentStatus === "awaiting_payment" ? null : null}
+                      {order.fulfillmentStatus === "processing" ? (
+                        <Button
+                          variant="outline"
+                          disabled={collectionMutation.isPending}
+                          onClick={() => collectionMutation.mutate({
+                            orderId: order.id,
+                            fulfillmentStatus: "ready_for_dispatch",
+                            details: { fulfillmentNotes: notes[order.id] },
+                          })}
+                        >
+                          Mark ready for dispatch
+                        </Button>
+                      ) : null}
+                      {order.fulfillmentStatus === "awaiting_payment" ? null : (
+                        <Button
+                          variant="outline"
+                          disabled={collectionMutation.isPending}
+                          onClick={() => collectionMutation.mutate({
+                            orderId: order.id,
+                            fulfillmentStatus: "processing",
+                            details: { fulfillmentNotes: notes[order.id] },
+                          })}
+                        >
+                          Save fulfilment notes
+                        </Button>
+                      )}
+                      <Button
+                        variant="outline"
+                        disabled={
+                          dispatchMutation.isPending ||
+                          !couriers[order.id]?.trim() ||
+                          !trackingNumbers[order.id]?.trim() ||
+                          !trackingUrls[order.id]?.trim()
+                        }
+                        onClick={() => dispatchMutation.mutate({
+                          orderId: order.id,
+                          courierName: (couriers[order.id] ?? order.courierName ?? "").trim(),
+                          waybillNumber: (trackingNumbers[order.id] ?? order.waybillNumber ?? "").trim(),
+                          trackingUrl: (trackingUrls[order.id] ?? "").trim(),
+                          fulfillmentNotes: notes[order.id],
+                        })}
+                      >
+                        Send dispatch email
+                      </Button>
+                    </>
+                  ) : null}
                   {order.fulfillmentMethod === "collection" &&
                   order.fulfillmentStatus === "processing" ? (
                     <Button

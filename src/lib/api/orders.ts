@@ -15,6 +15,9 @@ export interface PaymentAttempt {
 export interface CustomerOrder {
   id: string;
   orderNumber: string;
+  isGuest?: boolean;
+  customerName?: string;
+  customerPhone?: string;
   customerEmail: string;
   items: Array<{
     productId: string;
@@ -28,10 +31,11 @@ export interface CustomerOrder {
   subtotalCents: number;
   totalCents: number;
   currency: "ZAR";
-  status: "pending_payment" | "paid" | "cancelled" | "payment_reconciliation";
+  status: "pending_payment" | "paid" | "cancelled" | "payment_reconciliation" | "refunded";
   fulfillmentStatus:
     | "awaiting_payment"
     | "processing"
+    | "ready_for_dispatch"
     | "shipped"
     | "delivered"
     | "ready_for_collection"
@@ -210,6 +214,7 @@ export type CustomerPaymentState =
 
 export const CUSTOMER_ORDER_LIFETIME_MS = 7 * 24 * 60 * 60 * 1000;
 export const SHIPPING_RATE_LIFETIME_MS = 5 * 60 * 1000;
+export const FLAT_DELIVERY_CHARGE_CENTS = 9500;
 
 export function classifyCustomerPayment(order: CustomerOrder): CustomerPaymentState {
   if (order.status === "paid") return "successful";
@@ -442,10 +447,11 @@ function parseOrder(value: unknown): CustomerOrder {
     (fulfillmentMethod === "collection" && address !== undefined)
   )
     invalid();
-  const statuses = ["pending_payment", "paid", "cancelled", "payment_reconciliation"] as string[];
+  const statuses = ["pending_payment", "paid", "cancelled", "payment_reconciliation", "refunded"] as string[];
   const fulfillment = [
     "awaiting_payment",
     "processing",
+    "ready_for_dispatch",
     "shipped",
     "delivered",
     "ready_for_collection",
@@ -767,6 +773,44 @@ export function createOrdersApi(client: OrdersApiClient) {
       });
       if (!record(response) || !record(response.order)) invalid();
       return parseOrder(response.order);
+    },
+    async createGuestOrder(
+      input: {
+        customer: { fullName: string; email: string; phone: string };
+        deliveryAddress: {
+          addressLine1: string;
+          addressLine2?: string;
+          localArea?: string;
+          city: string;
+          province: string;
+          postalCode: string;
+          country: "South Africa";
+          deliveryInstructions?: string;
+        };
+        items: Array<{ productId: string; quantity: number }>;
+      },
+      idempotencyKey: string,
+      headers?: HeadersInit,
+    ): Promise<CustomerOrder> {
+      const requestHeaders = new Headers(headers);
+      requestHeaders.set("Idempotency-Key", idempotencyKey);
+      const response = await client.request<{ order?: unknown }>("/orders/guest", {
+        method: "POST",
+        headers: requestHeaders,
+        json: input,
+      });
+      if (!record(response) || !record(response.order)) invalid();
+      return parseOrder(response.order);
+    },
+    async createGuestPayFastCheckout(
+      orderId: string,
+      headers?: HeadersInit,
+    ): Promise<PayFastCheckout> {
+      const response = await client.request<unknown>(
+        `/orders/guest/${encodeURIComponent(orderId)}/payfast/checkout`,
+        { method: "POST", ...(headers === undefined ? {} : { headers }), json: {} },
+      );
+      return parsePayFastCheckout(response);
     },
     async getTracking(orderId: string): Promise<OrderTracking> {
       const response = await client.request<unknown>(

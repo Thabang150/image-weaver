@@ -146,9 +146,6 @@ export function WellnessHome({ onSelectProduct }: { onSelectProduct: (slug: stri
           }}>
             <Search aria-hidden="true" />
           </Button>
-          <Button type="button" variant="ghost" className="wellness-icon-button wellness-account-button" aria-label="My account" onClick={() => window.location.assign("/account/login")}>
-            <Compass aria-hidden="true" />
-          </Button>
           <CartTrigger />
           <Button
             type="button"
@@ -172,7 +169,6 @@ export function WellnessHome({ onSelectProduct }: { onSelectProduct: (slug: stri
             ].map(([label, id]) => (
               <button type="button" key={id} onClick={() => navigateTo(id)}>{label}<ArrowRight aria-hidden="true" /></button>
             ))}
-            <button type="button" onClick={() => window.location.assign("/account/login")}>My account<ArrowRight aria-hidden="true" /></button>
           </nav>
         ) : null}
       </header>

@@ -394,7 +394,7 @@ function ProductListing({
         </h2>
         <p className="launch-copy mx-auto mt-4">
           Natural wellness essentials, thoughtfully chosen. Search, filter and add to your cart —
-          no account needed until checkout.
+          guest checkout is available with no account required.
         </p>
       </header>
 

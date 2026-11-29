@@ -37,7 +37,7 @@ import { catalogueApi, getSellingPriceCents, type PublicProduct } from "@/lib/ap
 import { getAllowedProductImageUrls } from "@/lib/image-url";
 import { formatZarCents } from "@/lib/money";
 import { Brand, ContactActions } from "@/components/wellness";
-import { CheckoutPage } from "@/components/storefront/customer-checkout";
+import { GuestCheckoutPage } from "@/components/storefront/guest-checkout";
 import { AddressesPage, OrderDetailPage, OrdersPage, TrackingPage } from "@/components/storefront/customer-pages";
 import { PaymentStatePage } from "@/components/storefront/payment-state";
 
@@ -238,17 +238,19 @@ function SiteFrame({
             >
               <Search aria-hidden="true" />
             </button>
-            <button
-              type="button"
-              className="preview-icon-button preview-account-link"
-              aria-label={user ? "Your account" : "Sign in"}
-              onClick={() => {
-                setMobileMenuOpen(false);
-                onNavigate(user ? "account" : "login", "account");
-              }}
-            >
-              <UserRound aria-hidden="true" />
-            </button>
+            {isAdmin ? (
+              <button
+                type="button"
+                className="preview-icon-button preview-account-link"
+                aria-label="Administrator workspace"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  onNavigate("admin", "admin");
+                }}
+              >
+                <UserRound aria-hidden="true" />
+              </button>
+            ) : null}
             <button
               type="button"
               className="preview-icon-button preview-cart-link"
@@ -589,7 +591,7 @@ export function PreviewSite({
   } else if (view === "tracking-detail") {
     content = user && activeOrderId ? <TrackingPage userId={user.id} orderId={activeOrderId} onNavigate={(next, _returnTo, selectedOrderId) => onNavigate(next as PreviewView, undefined, selectedOrderId ?? activeOrderId)} /> : <AccessMessage title="Sign in to view tracking" onAction={() => openCustomerAuth("storefront")} action="Go to login" />;
   } else if (view === "checkout") {
-    content = user ? <CheckoutPage user={user} onNavigate={(next) => onNavigate(next as PreviewView)} /> : <AccessMessage title="Sign in to checkout" onAction={() => openCustomerAuth("checkout")} action="Go to login" />;
+    content = <GuestCheckoutPage />;
   } else if (view === "payment-return" || view === "payment-cancel") {
     content = user ? <PaymentStatePage userId={user.id} orderId={orderId} cancelled={view === "payment-cancel"} onNavigate={(next, selectedOrderId) => onNavigate(next as PreviewView, undefined, selectedOrderId ?? orderId)} /> : <AccessMessage title="Sign in to view payment status" onAction={() => openCustomerAuth("storefront")} action="Go to login" />;
   } else if (view === "cart") {
@@ -597,7 +599,7 @@ export function PreviewSite({
       <CartPage
         onContinueShopping={() => onNavigate("shop")}
         onSignIn={() => openCustomerAuth("storefront")}
-        onCheckout={() => user ? onNavigate("checkout") : openCustomerAuth("checkout")}
+        onCheckout={() => onNavigate("checkout")}
       />
     );
   } else {
@@ -652,7 +654,7 @@ export function PreviewSite({
       }
       view={view}
       onSignIn={() => openCustomerAuth("storefront")}
-      onCheckout={() => user ? onNavigate("checkout") : openCustomerAuth("checkout")}
+      onCheckout={() => onNavigate("checkout")}
       />
       <Dialog
         open={authModalOpen}

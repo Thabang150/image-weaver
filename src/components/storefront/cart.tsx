@@ -836,19 +836,6 @@ export function CartSheet({ onSignIn, onCheckout }: { onSignIn?: () => void; onC
         ) : cartError ? (
           <div className="cart-error" role="alert">
             <p>{getCartErrorMessage(cartError)}</p>
-            {cartError instanceof ApiHttpError && cartError.status === 401 && onSignIn ? (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setIsOpen(false);
-                  setNotice(null);
-                  onSignIn();
-                }}
-              >
-                Sign in to use your cart
-              </Button>
-            ) : null}
             <Button type="button" variant="outline" onClick={() => void retryCart()}>
               Retry cart
             </Button>

@@ -98,7 +98,35 @@ export interface InventoryAdjustmentResult {
 export interface AdminOrderSummary {
   id: string;
   orderNumber: string;
+  isGuest?: boolean;
+  customerName?: string;
+  customerPhone?: string;
   customerEmail: string;
+  subtotalCents?: number;
+  deliveryAddress?: {
+    recipientName: string;
+    phoneNumber: string;
+    addressLine1: string;
+    addressLine2?: string;
+    localArea?: string;
+    city: string;
+    province: string;
+    postalCode: string;
+    deliveryInstructions?: string;
+  };
+  items?: Array<{
+    productId: string;
+    name: string;
+    quantity: number;
+    unitPriceCents: number;
+    lineSubtotalCents: number;
+  }>;
+  shippingQuote?: { chargeCents: number };
+  fulfillmentNotes?: string;
+  courierName?: string;
+  waybillNumber?: string;
+  dispatchEmailStatus?: "not_sent" | "sent" | "failed";
+  dispatchEmailSentAt?: string;
   status: string;
   fulfillmentStatus: string;
   fulfillmentMethod: "delivery" | "collection";
@@ -664,7 +692,19 @@ export function createAdminApi(client: AdminApiClient) {
         return {
           id: order["id"],
           orderNumber: order["orderNumber"],
+          ...(typeof order["isGuest"] === "boolean" ? { isGuest: order["isGuest"] } : {}),
+          ...(typeof order["customerName"] === "string" ? { customerName: order["customerName"] } : {}),
+          ...(typeof order["customerPhone"] === "string" ? { customerPhone: order["customerPhone"] } : {}),
           customerEmail: order["customerEmail"],
+          ...(isSafeInteger(order["subtotalCents"]) ? { subtotalCents: order["subtotalCents"] } : {}),
+          ...(Array.isArray(order["items"]) ? { items: order["items"] as AdminOrderSummary["items"] } : {}),
+          ...(isRecord(order["deliveryAddress"]) ? { deliveryAddress: order["deliveryAddress"] as AdminOrderSummary["deliveryAddress"] } : {}),
+          ...(isRecord(order["shippingQuote"]) && isSafeInteger(order["shippingQuote"]["chargeCents"])
+            ? { shippingQuote: { chargeCents: order["shippingQuote"]["chargeCents"] } }
+            : {}),
+          ...(typeof order["fulfillmentNotes"] === "string" ? { fulfillmentNotes: order["fulfillmentNotes"] } : {}),
+          ...(typeof order["courierName"] === "string" ? { courierName: order["courierName"] } : {}),
+          ...(typeof order["waybillNumber"] === "string" ? { waybillNumber: order["waybillNumber"] } : {}),
           status: order["status"],
           fulfillmentStatus: order["fulfillmentStatus"],
           fulfillmentMethod,
@@ -707,11 +747,31 @@ export function createAdminApi(client: AdminApiClient) {
     },
     async updateOrderFulfillment(
       orderId: string,
-      fulfillmentStatus: "ready_for_collection" | "collected",
+      fulfillmentStatus:
+        | "processing"
+        | "ready_for_dispatch"
+        | "shipped"
+        | "delivered"
+        | "ready_for_collection"
+        | "collected",
+      details?: {
+        courierName?: string;
+        waybillNumber?: string;
+        trackingUrl?: string;
+        trackingReference?: string;
+        fulfillmentNotes?: string;
+      },
     ): Promise<void> {
       await client.request<unknown>(`/admin/orders/${encodeURIComponent(orderId)}/fulfillment`, {
         method: "PATCH",
-        json: { fulfillmentStatus },
+        json: {
+          fulfillmentStatus,
+          ...(details?.courierName ? { courierName: details.courierName } : {}),
+          ...(details?.waybillNumber ? { waybillNumber: details.waybillNumber } : {}),
+          ...(details?.trackingUrl ? { trackingUrl: details.trackingUrl } : {}),
+          ...(details?.trackingReference ? { trackingReference: details.trackingReference } : {}),
+          ...(details?.fulfillmentNotes ? { fulfillmentNotes: details.fulfillmentNotes } : {}),
+        },
       });
     },
     async createProduct(payload: Record<string, unknown>) {
@@ -726,6 +786,26 @@ export function createAdminApi(client: AdminApiClient) {
           json: payload,
         }),
       );
+    },
+    async sendDispatchEmail(
+      orderId: string,
+      payload: {
+        courierName: string;
+        waybillNumber: string;
+        trackingUrl: string;
+        dispatchDate?: string;
+        message?: string;
+        fulfillmentNotes?: string;
+        resend?: boolean;
+      },
+    ): Promise<{ sent: boolean }> {
+      const response = await client.request<unknown>(
+        `/admin/orders/${encodeURIComponent(orderId)}/dispatch-email`,
+        { method: "POST", json: payload },
+      );
+      return isRecord(response) && typeof response["sent"] === "boolean"
+        ? { sent: response["sent"] }
+        : invalidAdminResponse();
     },
     async createCategory(payload: Record<string, unknown>) {
       const response = await client.request<unknown>("/admin/categories", {
@@ -798,8 +878,33 @@ export const adminApi = {
   getShipmentWaybill: (orderId: string) => getConfiguredAdminApi().getShipmentWaybill(orderId),
   updateOrderFulfillment: (
     orderId: string,
-    fulfillmentStatus: "ready_for_collection" | "collected",
-  ) => getConfiguredAdminApi().updateOrderFulfillment(orderId, fulfillmentStatus),
+    fulfillmentStatus:
+      | "processing"
+      | "ready_for_dispatch"
+      | "shipped"
+      | "delivered"
+      | "ready_for_collection"
+      | "collected",
+    details?: {
+      courierName?: string;
+      waybillNumber?: string;
+      trackingUrl?: string;
+      trackingReference?: string;
+      fulfillmentNotes?: string;
+    },
+  ) => getConfiguredAdminApi().updateOrderFulfillment(orderId, fulfillmentStatus, details),
+  sendDispatchEmail: (
+    orderId: string,
+    payload: {
+      courierName: string;
+      waybillNumber: string;
+      trackingUrl: string;
+      dispatchDate?: string;
+      message?: string;
+      fulfillmentNotes?: string;
+      resend?: boolean;
+    },
+  ) => getConfiguredAdminApi().sendDispatchEmail(orderId, payload),
   createProduct: (payload: Record<string, unknown>) =>
     getConfiguredAdminApi().createProduct(payload),
   updateProduct: (productId: string, payload: Record<string, unknown>) =>

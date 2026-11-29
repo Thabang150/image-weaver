@@ -11,15 +11,15 @@ import {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Healthy Ways SA — Launching Friday" },
+      { title: "Healthy Ways SA — Launching Wednesday" },
       {
         name: "description",
-        content: "Healthy Ways SA launches Friday, 20 November 2026.",
+        content: "Healthy Ways SA launches Wednesday, 30 December 2026.",
       },
-      { property: "og:title", content: "Healthy Ways SA — Launching Friday" },
+      { property: "og:title", content: "Healthy Ways SA — Launching Wednesday" },
       {
         property: "og:description",
-        content: "A new chapter in natural wellness starts Friday.",
+        content: "A new chapter in natural wellness starts Wednesday.",
       },
       { property: "og:type", content: "website" },
     ],
@@ -46,7 +46,7 @@ function CountdownPage() {
         <h1 className="launch-heading">
           A healthier rhythm
           <br />
-          <em>starts Friday.</em>
+          <em>starts Wednesday.</em>
         </h1>
 
         <p className="launch-copy reveal">
@@ -60,8 +60,8 @@ function CountdownPage() {
         <div className="reveal">
           <span className="eyebrow">Launching</span>
           <p className="launch-date">
-            <time dateTime="2026-11-20T00:00:00+02:00">
-              FRIDAY, 20 NOVEMBER 2026
+            <time dateTime="2026-12-30T00:00:00+02:00">
+              WEDNESDAY, 30 DECEMBER 2026
             </time>
             <span className="mt-2 block text-[10px] text-muted-foreground">
               Midnight · Johannesburg time

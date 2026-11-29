@@ -6,6 +6,7 @@ import {
   canRetryCustomerPayment,
   classifyCustomerPayment,
   createOrdersApi,
+  FLAT_DELIVERY_CHARGE_CENTS,
   type CustomerOrder,
 } from "@/lib/api/orders";
 
@@ -327,6 +328,48 @@ describe("customer order history API", () => {
     ).rejects.toMatchObject({
       name: "ApiResponseError",
       status: 200,
+    });
+  });
+
+  it("parses a guest order with its confirmed flat-delivery quote", async () => {
+    const guestOrder = {
+      ...order,
+      isGuest: true,
+      stockReservationStatus: "unreserved" as const,
+      totalCents: order.subtotalCents + FLAT_DELIVERY_CHARGE_CENTS,
+      shippingQuote: {
+        chargeCents: FLAT_DELIVERY_CHARGE_CENTS,
+        serviceName: "Flat delivery",
+        confirmedAt: "2026-11-29T10:00:00.000Z",
+        status: "confirmed" as const,
+      },
+    };
+    const fetcher = vi.fn<typeof fetch>(async (input, init) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/auth/csrf-token")) return jsonResponse({ csrfToken: "csrf" });
+      if (url.pathname.endsWith("/orders/guest")) {
+        expect(init?.method).toBe("POST");
+        expect(new Headers(init?.headers).get("Idempotency-Key")).toBe("guest-order-submit-0001");
+        return jsonResponse({ order: guestOrder, replayed: false }, 201);
+      }
+      return jsonResponse({ error: "Not found" }, 404);
+    });
+    const api = createOrdersApi(createApiClient({ baseUrl: "https://api.example.test", fetcher }));
+
+    await expect(api.createGuestOrder({
+      customer: { fullName: "Guest Customer", email: "guest@example.test", phone: "+27123456789" },
+      deliveryAddress: {
+        addressLine1: "1 Test Street",
+        city: "Cape Town",
+        province: "Western Cape",
+        postalCode: "8001",
+        country: "South Africa",
+      },
+      items: [{ productId: "product-1", quantity: 2 }],
+    }, "guest-order-submit-0001")).resolves.toMatchObject({
+      id: guestOrder.id,
+      isGuest: true,
+      shippingQuote: { status: "confirmed", chargeCents: FLAT_DELIVERY_CHARGE_CENTS },
     });
   });
 

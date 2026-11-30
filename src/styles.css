@@ -1578,6 +1578,27 @@ body {
   border-radius: 3px;
   background: var(--background);
   padding: 8px 10px;
+}
+.cart-sheet {
+  display: flex;
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cart-sheet > .cart-sheet-header,
+.cart-sheet > .cart-notice,
+.cart-sheet > .cart-summary,
+.cart-sheet > .cart-sheet-actions {
+  flex: 0 0 auto;
+}
+.cart-sheet > .cart-list {
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   color: var(--foreground);
   font: inherit;
 }

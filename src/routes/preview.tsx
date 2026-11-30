@@ -153,7 +153,7 @@ function Preview() {
   }
 
   return (
-    <CartProvider enabled={cartEnabled}>
+    <CartProvider enabled={cartEnabled} guestOnly={view === "checkout"}>
       <PreviewSite
         view={view}
         product={search.product}

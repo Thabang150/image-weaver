@@ -187,10 +187,12 @@ function installCartApi({
 function renderCart({
   includeSecondProduct = false,
   includeTestControls = false,
+  guestOnly = false,
   cartProduct = product,
 }: {
   includeSecondProduct?: boolean;
   includeTestControls?: boolean;
+  guestOnly?: boolean;
   cartProduct?: typeof product & { isAvailable?: boolean; stockQuantity?: number };
 } = {}) {
   const queryClient = new QueryClient({
@@ -201,8 +203,9 @@ function renderCart({
   });
   const view = render(
     <QueryClientProvider client={queryClient}>
-      <CartProvider>
+      <CartProvider guestOnly={guestOnly}>
         <CartTrigger />
+        <CartStatus />
         <CartAddButton product={cartProduct} />
         {includeSecondProduct ? (
           <CartAddButton product={secondProduct}>Add Product B</CartAddButton>
@@ -213,6 +216,11 @@ function renderCart({
     </QueryClientProvider>,
   );
   return { ...view, queryClient };
+}
+
+function CartStatus() {
+  const cart = useCart();
+  return <output data-testid="cart-status">{cart.isBusy ? "busy" : `ready:${cart.cart?.itemCount ?? 0}`}</output>;
 }
 
 function CartTestControls() {
@@ -343,6 +351,23 @@ afterEach(() => {
 });
 
 describe("storefront cart", () => {
+  it("loads the guest cart without checking for an authenticated session in guest-only mode", async () => {
+    localStorage.setItem("healthyways.guest-cart.v1", JSON.stringify({
+      items: [{
+        productId,
+        quantity: 1,
+        product: { name: product.name, slug: product.slug },
+        unitPriceCents,
+      }],
+    }));
+    const { requests } = installCartApi();
+
+    renderCart({ guestOnly: true });
+
+    expect(await screen.findByTestId("cart-status")).toHaveTextContent("ready:1");
+    expect(requests).toEqual([]);
+  });
+
   it("adds, updates, removes, and clears items using backend cart responses", async () => {
     const { requests } = installCartApi();
     renderCart();

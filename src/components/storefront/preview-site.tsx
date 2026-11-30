@@ -361,9 +361,14 @@ export function PreviewSite({
     queryKey: ["session"],
     queryFn: () => authApi.getSession(),
     retry: false,
-    enabled: !["admin-login", "admin-register", "admin-forgot-password"].includes(view),
+    enabled:
+      view !== "checkout" &&
+      !["admin-login", "admin-register", "admin-forgot-password"].includes(view),
   });
-  const user = sessionQuery.data?.status === "authenticated" ? sessionQuery.data.user : undefined;
+  const user =
+    view !== "checkout" && sessionQuery.data?.status === "authenticated"
+      ? sessionQuery.data.user
+      : undefined;
   const previousUserIdRef = useRef<string | undefined>(undefined);
   const [logoutBusy, setLogoutBusy] = useState(false);
   const [logoutError, setLogoutError] = useState<string | null>(null);

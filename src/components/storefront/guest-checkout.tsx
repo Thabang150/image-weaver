@@ -6,6 +6,7 @@ import {
   ordersApi,
   type PayFastCheckout,
 } from "@/lib/api/orders";
+import { createGuestOrderIdempotencyKey } from "@/lib/checkout-storage";
 import { formatZarCents } from "@/lib/money";
 import { ApiHttpError } from "@/lib/api/client";
 
@@ -65,8 +66,7 @@ export function GuestCheckoutPage() {
     }
     setBusy(true);
     try {
-      const idempotencyKey =
-        `guest:${crypto.randomUUID().replaceAll("-", "").slice(0, 24)}`;
+      const idempotencyKey = createGuestOrderIdempotencyKey();
       const order = await ordersApi.createGuestOrder({
         customer: { fullName: fullName.trim(), email: email.trim(), phone: phone.trim() },
         deliveryAddress: {
@@ -92,6 +92,12 @@ export function GuestCheckoutPage() {
           ? caught.message
           : "We could not create this guest order. Check the details and try again.",
       );
+      if (!(caught instanceof ApiHttpError)) {
+        console.error("[guest-checkout] Guest order flow failed before PayFast handoff.", {
+          name: caught instanceof Error ? caught.name : typeof caught,
+          message: caught instanceof Error ? caught.message : "Unknown error.",
+        });
+      }
       setBusy(false);
     }
   }

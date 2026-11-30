@@ -231,7 +231,15 @@ function getCartErrorMessage(error: unknown): string {
   return "The cart could not be reached. Check your connection and try again.";
 }
 
-export function CartProvider({ children, enabled = true }: { children: ReactNode; enabled?: boolean }) {
+export function CartProvider({
+  children,
+  enabled = true,
+  guestOnly = false,
+}: {
+  children: ReactNode;
+  enabled?: boolean;
+  guestOnly?: boolean;
+}) {
   const queryClient = useQueryClient();
   const [isOpen, setIsOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
@@ -243,34 +251,36 @@ export function CartProvider({ children, enabled = true }: { children: ReactNode
     queryKey: ["session"],
     queryFn: () => authApi.getSession(),
     retry: false,
-    enabled: enabled && !isAdminAuthPage,
+    enabled: enabled && !isAdminAuthPage && !guestOnly,
   });
-  const cartUserId = sessionQuery.data?.status === "authenticated" ? sessionQuery.data.user.id : "anonymous";
-  const hasAuthenticatedSession = sessionQuery.data?.status === "authenticated";
+  const cartUserId = !guestOnly && sessionQuery.data?.status === "authenticated"
+    ? sessionQuery.data.user.id
+    : "anonymous";
+  const hasAuthenticatedSession = !guestOnly && sessionQuery.data?.status === "authenticated";
 
-  const {
-    data: cart,
-    isPending: isCartPending,
-    error: cartQueryError,
-    refetch: refetchCart,
-  } = useQuery({
+  const cartQuery = useQuery({
     queryKey: ["cart", cartUserId],
     queryFn: () => hasAuthenticatedSession ? cartApi.getCart() : readGuestCart(),
     retry: false,
     staleTime: 30_000,
-    enabled: enabled && !isAdminAuthPage && sessionQuery.isSuccess,
+    enabled: enabled && !isAdminAuthPage && (guestOnly || sessionQuery.isSuccess),
   });
+  const cart = cartQuery.data;
+  const isCartPending = cartQuery.isPending;
+  const cartQueryError = cartQuery.error;
+  const refetchCart = cartQuery.refetch;
   const isCartLoading =
     enabled &&
     !isAdminAuthPage &&
-    (sessionQuery.isPending || (sessionQuery.isSuccess && isCartPending));
-  const cartError = cartQueryError ?? (sessionQuery.isError ? sessionQuery.error : null);
+    (guestOnly ? isCartPending : sessionQuery.isPending || (sessionQuery.isSuccess && isCartPending));
+  const cartError = cartQueryError ?? (!guestOnly && sessionQuery.isError ? sessionQuery.error : null);
   const resolvedCart = cart ?? (!enabled ? makeCart([]) : undefined);
-  const retryCart = sessionQuery.isError ? sessionQuery.refetch : refetchCart;
+  const retryCart = !guestOnly && sessionQuery.isError ? sessionQuery.refetch : refetchCart;
 
   const totalQuantity = resolvedCart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   const currentCartUserId = () => {
+    if (guestOnly) return "anonymous";
     const session = queryClient.getQueryData<{ status: string; user?: { id: string } }>(["session"]);
     return session?.status === "authenticated" ? session.user?.id : "anonymous";
   };

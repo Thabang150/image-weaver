@@ -52,6 +52,21 @@ describe("checkout browser diagnostics", () => {
     expect(JSON.stringify(info.mock.calls[0])).toContain(traceId);
   });
 
+  it("records guest checkout API stages with safe operation labels", () => {
+    window.history.replaceState({}, "", "/?checkoutDebug=1");
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+
+    logCheckoutDiagnostic("checkout.guest.api.response.received", {
+      status: "order_create",
+      orderId: "507f1f77bcf86cd799439011",
+      httpStatus: 201,
+      durationMs: 42,
+    });
+
+    expect(JSON.stringify(info.mock.calls[0])).toContain('"status":"order_create"');
+    expect(JSON.stringify(info.mock.calls[0])).toContain('"httpStatus":201');
+  });
+
   it("keeps explicitly enabled diagnostics active after payment redirects", () => {
     window.history.replaceState({}, "", "/?checkoutDebug=1");
     const info = vi.spyOn(console, "info").mockImplementation(() => {});

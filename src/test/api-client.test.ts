@@ -164,6 +164,69 @@ describe("API requests", () => {
     window.history.pushState({}, "", "/account/login");
   });
 
+  it("logs guest checkout API dispatch and response without logging request data", async () => {
+    const traceId = "00000000-0000-4000-8000-000000000001";
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ order: {} }, 201));
+    const csrfTokenProvider = vi.fn().mockResolvedValue("csrf-guest");
+    const log = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const client = createApiClient({ baseUrl, csrfTokenProvider, fetcher });
+
+    window.history.replaceState({}, "", "/preview?view=checkout&checkoutDebug=1");
+    sessionStorage.setItem("healthyways.checkout.traceId", traceId);
+    try {
+      await expect(
+        client.request("/orders/guest", {
+          method: "POST",
+          headers: { "X-Checkout-Trace-ID": traceId },
+          json: { customer: { email: "private@example.test" } },
+        }),
+      ).resolves.toEqual({ order: {} });
+
+      const events = log.mock.calls
+        .filter(([name]) => name === "[checkout-diagnostic]")
+        .map(([, details]) => (details as { event: string }).event);
+      expect(events).toEqual([
+        "checkout.guest.api.request.started",
+        "checkout.guest.api.request.sent",
+        "checkout.guest.api.response.received",
+      ]);
+      expect(new Headers(fetcher.mock.calls[0]?.[1]?.headers).get("X-Checkout-Trace-ID")).toBe(
+        traceId,
+      );
+      expect(JSON.stringify(log.mock.calls)).not.toContain("private@example.test");
+    } finally {
+      sessionStorage.clear();
+      window.history.replaceState({}, "", "/");
+      log.mockRestore();
+    }
+  });
+
+  it("logs guest checkout when CSRF acquisition prevents the order request from being sent", async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    const csrfTokenProvider = vi.fn().mockRejectedValue(new Error("token unavailable"));
+    const log = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const client = createApiClient({ baseUrl, csrfTokenProvider, fetcher });
+
+    window.history.replaceState({}, "", "/preview?view=checkout&checkoutDebug=1");
+    try {
+      await expect(
+        client.request("/orders/guest", { method: "POST", json: {} }),
+      ).rejects.toThrow("Unable to acquire a CSRF token.");
+
+      const events = log.mock.calls
+        .filter(([name]) => name === "[checkout-diagnostic]")
+        .map(([, details]) => (details as { event: string }).event);
+      expect(events).toContain("checkout.guest.api.request.started");
+      expect(events).toContain("checkout.guest.api.request.failed");
+      expect(events).not.toContain("checkout.guest.api.request.sent");
+      expect(fetcher).not.toHaveBeenCalled();
+    } finally {
+      sessionStorage.clear();
+      window.history.replaceState({}, "", "/");
+      log.mockRestore();
+    }
+  });
+
   it("logs sanitized diagnostics for admin inventory requests made from preview", async () => {
     const fetcher = vi.fn<typeof fetch>().mockResolvedValue(
       new Response(JSON.stringify({ ok: true }), {

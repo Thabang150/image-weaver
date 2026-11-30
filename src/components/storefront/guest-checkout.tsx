@@ -7,8 +7,9 @@ import {
   type PayFastCheckout,
 } from "@/lib/api/orders";
 import { createGuestOrderIdempotencyKey } from "@/lib/checkout-storage";
+import { checkoutTraceHeaders, logCheckoutDiagnostic } from "@/lib/checkout-diagnostics";
 import { formatZarCents } from "@/lib/money";
-import { ApiHttpError } from "@/lib/api/client";
+import { ApiHttpError, ApiResponseError, CsrfTokenError } from "@/lib/api/client";
 
 const inputClass =
   "min-h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm";
@@ -52,52 +53,117 @@ export function GuestCheckoutPage() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+    logCheckoutDiagnostic("checkout.guest.form.submitted", { status: "started" });
     if (!cart || cart.items.length === 0) {
+      logCheckoutDiagnostic("checkout.guest.validation.failed", { status: "empty_cart" });
       setError("Your cart is empty.");
       return;
     }
     if (cart.hasUnavailableItems) {
+      logCheckoutDiagnostic("checkout.guest.validation.failed", {
+        status: "unavailable_items",
+      });
       setError("Review unavailable or out-of-stock items in your cart.");
       return;
     }
     if (!/^\d{4}$/.test(postalCode)) {
+      logCheckoutDiagnostic("checkout.guest.validation.failed", {
+        status: "invalid_postal_code",
+      });
       setError("Enter a valid four-digit South African postal code.");
       return;
     }
+    logCheckoutDiagnostic("checkout.guest.validation.succeeded", {
+      status: "valid",
+    });
     setBusy(true);
+    let orderId: string | undefined;
+    let stage: "order_create" | "payfast_initiation" | "payfast_handoff" = "order_create";
+    let stageStartedAt = performance.now();
     try {
       const idempotencyKey = createGuestOrderIdempotencyKey();
-      const order = await ordersApi.createGuestOrder({
-        customer: { fullName: fullName.trim(), email: email.trim(), phone: phone.trim() },
-        deliveryAddress: {
-          addressLine1: addressLine1.trim(),
-          addressLine2: addressLine2.trim() || undefined,
-          localArea: localArea.trim() || undefined,
-          city: city.trim(),
-          province: province.trim(),
-          postalCode: postalCode.trim(),
-          country: "South Africa",
-          deliveryInstructions: deliveryInstructions.trim() || undefined,
+      logCheckoutDiagnostic("checkout.guest.order.create.started", {
+        status: "requesting",
+      });
+      const order = await ordersApi.createGuestOrder(
+        {
+          customer: { fullName: fullName.trim(), email: email.trim(), phone: phone.trim() },
+          deliveryAddress: {
+            addressLine1: addressLine1.trim(),
+            ...(addressLine2.trim() ? { addressLine2: addressLine2.trim() } : {}),
+            ...(localArea.trim() ? { localArea: localArea.trim() } : {}),
+            city: city.trim(),
+            province: province.trim(),
+            postalCode: postalCode.trim(),
+            country: "South Africa",
+            ...(deliveryInstructions.trim()
+              ? { deliveryInstructions: deliveryInstructions.trim() }
+              : {}),
+          },
+          items: cart.items.map((item) => ({
+            productId: item.productId,
+            quantity: item.quantity,
+          })),
         },
-        items: cart.items.map((item) => ({
-          productId: item.productId,
-          quantity: item.quantity,
-        })),
-      }, idempotencyKey);
-      const checkout = await ordersApi.createGuestPayFastCheckout(order.id);
+        idempotencyKey,
+        checkoutTraceHeaders(),
+      );
+      orderId = order.id;
+      logCheckoutDiagnostic("checkout.guest.order.create.succeeded", {
+        orderId: order.id,
+        status: order.status,
+        durationMs: performance.now() - stageStartedAt,
+      });
+
+      stage = "payfast_initiation";
+      stageStartedAt = performance.now();
+      logCheckoutDiagnostic("checkout.guest.payfast.initiation.started", {
+        orderId: order.id,
+        status: "requesting",
+      });
+      const checkout = await ordersApi.createGuestPayFastCheckout(order.id, checkoutTraceHeaders());
+      logCheckoutDiagnostic("checkout.guest.payfast.initiation.succeeded", {
+        orderId: order.id,
+        status: "ready",
+        durationMs: performance.now() - stageStartedAt,
+      });
+
+      stage = "payfast_handoff";
+      logCheckoutDiagnostic("checkout.guest.payfast.handoff.started", {
+        orderId: order.id,
+        status: "form_post",
+      });
       submitPayFast(checkout);
     } catch (caught) {
+      const errorCode =
+        caught instanceof ApiHttpError
+          ? `http_${caught.status}`
+          : caught instanceof CsrfTokenError
+            ? "csrf_acquisition_failed"
+            : caught instanceof ApiResponseError
+              ? "invalid_response"
+              : caught instanceof TypeError
+                ? "network_or_client_error"
+                : "request_failed";
+      const failureDetails = {
+        ...(orderId ? { orderId } : {}),
+        status: stage,
+        durationMs: performance.now() - stageStartedAt,
+        ...(caught instanceof ApiHttpError ? { httpStatus: caught.status } : {}),
+        errorCode,
+      };
+      if (stage === "order_create") {
+        logCheckoutDiagnostic("checkout.guest.order.create.failed", failureDetails);
+      } else if (stage === "payfast_initiation") {
+        logCheckoutDiagnostic("checkout.guest.payfast.initiation.failed", failureDetails);
+      } else {
+        logCheckoutDiagnostic("checkout.guest.payfast.handoff.failed", failureDetails);
+      }
       setError(
         caught instanceof ApiHttpError
           ? caught.message
           : "We could not create this guest order. Check the details and try again.",
       );
-      if (!(caught instanceof ApiHttpError)) {
-        console.error("[guest-checkout] Guest order flow failed before PayFast handoff.", {
-          name: caught instanceof Error ? caught.name : typeof caught,
-          message: caught instanceof Error ? caught.message : "Unknown error.",
-        });
-      }
       setBusy(false);
     }
   }
@@ -107,6 +173,11 @@ export function GuestCheckoutPage() {
       <form
         className="rounded-lg border border-border bg-card p-5 sm:p-6"
         onSubmit={handleSubmit}
+        onInvalidCapture={() =>
+          logCheckoutDiagnostic("checkout.guest.validation.failed", {
+            status: "native_form_validation",
+          })
+        }
       >
         <span className="eyebrow">Secure guest checkout</span>
         <h1 className="section-title mt-3">Delivery details</h1>

@@ -1,6 +1,21 @@
-export const API_PREFIX = "/api/v1";
+import { logCheckoutDiagnostic } from "../checkout-diagnostics";
 
+export const API_PREFIX = "/api/v1";
 export type CsrfTokenProvider = () => Promise<string>;
+
+type GuestCheckoutOperation = "order_create" | "payfast_checkout";
+
+function guestCheckoutOperation(
+  method: string,
+  endpoint: string,
+): GuestCheckoutOperation | undefined {
+  if (method !== "POST") return undefined;
+  if (endpoint === "/orders/guest") return "order_create";
+  if (/^\/orders\/guest\/[a-f\d]{24}\/payfast\/checkout$/i.test(endpoint)) {
+    return "payfast_checkout";
+  }
+  return undefined;
+}
 
 function isAdminInventoryAdjustment(method: string, endpoint: string): boolean {
   if (method !== "POST") return false;
@@ -328,6 +343,13 @@ export function createApiClient(options: ApiClientOptions) {
     const method = normalizeRequestMethod(requestOptions.method ?? "GET");
     const diagnosticRoute = inventoryDiagnosticRoute(method, endpoint);
     const diagnosticStartedAt = diagnosticRoute ? performance.now() : 0;
+    const guestOperation = guestCheckoutOperation(method, endpoint);
+    const guestRequestStartedAt = guestOperation ? performance.now() : 0;
+    if (guestOperation) {
+      logCheckoutDiagnostic("checkout.guest.api.request.started", {
+        status: guestOperation,
+      });
+    }
     const headers = new Headers(requestOptions.headers);
     if (!headers.has("Accept")) headers.set("Accept", "application/json");
 
@@ -361,6 +383,14 @@ export function createApiClient(options: ApiClientOptions) {
           console.info("[admin-registration] CSRF acquisition succeeded.");
         }
       } catch (error) {
+        if (guestOperation) {
+          logCheckoutDiagnostic("checkout.guest.api.request.failed", {
+            status: guestOperation,
+            durationMs: performance.now() - guestRequestStartedAt,
+            ...(error instanceof ApiHttpError ? { httpStatus: error.status } : {}),
+            errorCode: "csrf_acquisition_failed",
+          });
+        }
         if (diagnosticRoute) {
           logInventoryRequest(method, diagnosticRoute, diagnosticStartedAt, null, {
             error: "csrf_acquisition_failed",
@@ -389,9 +419,39 @@ export function createApiClient(options: ApiClientOptions) {
     if (endpoint === "/auth/admin/register") {
       console.info("[admin-registration] Registration POST about to be sent.");
     }
+    const requestUrl = buildApiUrl(apiBaseUrl, endpoint);
+    const sendRequest = async (requestInit: RequestInit): Promise<Response> => {
+      if (guestOperation) {
+        logCheckoutDiagnostic("checkout.guest.api.request.sent", {
+          status: guestOperation,
+          durationMs: performance.now() - guestRequestStartedAt,
+        });
+      }
+      try {
+        const requestResponse = await fetcher(requestUrl, requestInit);
+        if (guestOperation) {
+          logCheckoutDiagnostic("checkout.guest.api.response.received", {
+            status: guestOperation,
+            httpStatus: requestResponse.status,
+            durationMs: performance.now() - guestRequestStartedAt,
+            ...(!requestResponse.ok ? { errorCode: `http_${requestResponse.status}` } : {}),
+          });
+        }
+        return requestResponse;
+      } catch (error) {
+        if (guestOperation) {
+          logCheckoutDiagnostic("checkout.guest.api.request.failed", {
+            status: guestOperation,
+            durationMs: performance.now() - guestRequestStartedAt,
+            errorCode: "network_request_failed",
+          });
+        }
+        throw error;
+      }
+    };
     let response: Response;
     try {
-      response = await fetcher(buildApiUrl(apiBaseUrl, endpoint), init);
+      response = await sendRequest(init);
     } catch (error) {
       if (diagnosticRoute) {
         logInventoryRequest(method, diagnosticRoute, diagnosticStartedAt, null, {
@@ -425,7 +485,7 @@ export function createApiClient(options: ApiClientOptions) {
             const refreshedToken = await acquireCsrfToken(true);
             const retryHeaders = new Headers(init.headers);
             retryHeaders.set("X-CSRF-Token", refreshedToken);
-            response = await fetcher(buildApiUrl(apiBaseUrl, endpoint), {
+            response = await sendRequest({
               ...init,
               headers: retryHeaders,
             });
@@ -438,12 +498,28 @@ export function createApiClient(options: ApiClientOptions) {
               );
             }
           } catch (error) {
+            if (guestOperation) {
+              logCheckoutDiagnostic("checkout.guest.api.request.failed", {
+                status: guestOperation,
+                durationMs: performance.now() - guestRequestStartedAt,
+                ...(error instanceof ApiHttpError ? { httpStatus: error.status } : {}),
+                errorCode: "csrf_retry_failed",
+              });
+            }
             apiError.csrfRefreshError = error;
           }
         }
       }
 
       if (!response.ok) {
+        if (guestOperation) {
+          logCheckoutDiagnostic("checkout.guest.api.request.failed", {
+            status: guestOperation,
+            httpStatus: response.status,
+            durationMs: performance.now() - guestRequestStartedAt,
+            errorCode: `http_${response.status}`,
+          });
+        }
         if (diagnosticRoute) {
           const correlationId =
             response.headers.get("x-correlation-id") ?? response.headers.get("x-request-id");

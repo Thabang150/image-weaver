@@ -16,7 +16,22 @@ type CheckoutEvent =
   | "checkout.payment.initiation.succeeded"
   | "checkout.payment.initiation.failed"
   | "checkout.payment.returned"
-  | "checkout.completed";
+  | "checkout.completed"
+  | "checkout.guest.form.submitted"
+  | "checkout.guest.validation.failed"
+  | "checkout.guest.validation.succeeded"
+  | "checkout.guest.order.create.started"
+  | "checkout.guest.order.create.succeeded"
+  | "checkout.guest.order.create.failed"
+  | "checkout.guest.payfast.initiation.started"
+  | "checkout.guest.payfast.initiation.succeeded"
+  | "checkout.guest.payfast.initiation.failed"
+  | "checkout.guest.payfast.handoff.started"
+  | "checkout.guest.payfast.handoff.failed"
+  | "checkout.guest.api.request.started"
+  | "checkout.guest.api.request.sent"
+  | "checkout.guest.api.response.received"
+  | "checkout.guest.api.request.failed";
 
 interface CheckoutDiagnostic {
   orderId?: string;

@@ -946,6 +946,33 @@ export const ordersApi = {
       idempotencyKey,
       headers,
     ),
+  createGuestOrder: (
+    input: {
+      customer: { fullName: string; email: string; phone: string };
+      deliveryAddress: {
+        addressLine1: string;
+        addressLine2?: string;
+        localArea?: string;
+        city: string;
+        province: string;
+        postalCode: string;
+        country: "South Africa";
+        deliveryInstructions?: string;
+      };
+      items: Array<{ productId: string; quantity: number }>;
+    },
+    idempotencyKey: string,
+    headers?: HeadersInit,
+  ) =>
+    (configuredOrdersApi ??= createOrdersApi(createConfiguredApiClient())).createGuestOrder(
+      input,
+      idempotencyKey,
+      headers,
+    ),
+  createGuestPayFastCheckout: (orderId: string, headers?: HeadersInit) =>
+    (configuredOrdersApi ??= createOrdersApi(
+      createConfiguredApiClient(),
+    )).createGuestPayFastCheckout(orderId, headers),
   getTracking: (orderId: string) =>
     (configuredOrdersApi ??= createOrdersApi(createConfiguredApiClient())).getTracking(orderId),
   createPayFastCheckout: (orderId: string, headers?: HeadersInit) =>

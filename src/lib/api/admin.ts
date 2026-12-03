@@ -129,7 +129,14 @@ export interface AdminOrderSummary {
   dispatchEmailSentAt?: string;
   status: string;
   fulfillmentStatus: string;
-  fulfillmentMethod: "delivery" | "collection";
+  fulfillmentMethod: "delivery" | "collection" | "pickup";
+  pickupPoint?: {
+    id: string;
+    provider: "tcg-locker";
+    name: string;
+    type?: "locker" | "counter" | "point";
+    address?: string;
+  };
   collectionLocation?: {
     name: string;
     address: string;
@@ -629,8 +636,32 @@ export function createAdminApi(client: AdminApiClient) {
         )
           return invalidAdminResponse();
         const fulfillmentMethod = order["fulfillmentMethod"] ?? "delivery";
-        if (fulfillmentMethod !== "delivery" && fulfillmentMethod !== "collection")
+        if (
+          fulfillmentMethod !== "delivery" &&
+          fulfillmentMethod !== "collection" &&
+          fulfillmentMethod !== "pickup"
+        )
           return invalidAdminResponse();
+        let pickupPoint: AdminOrderSummary["pickupPoint"];
+        if (order["pickupPoint"] !== undefined) {
+          const raw = order["pickupPoint"];
+          if (
+            !isRecord(raw) ||
+            typeof raw["id"] !== "string" ||
+            raw["provider"] !== "tcg-locker" ||
+            typeof raw["name"] !== "string"
+          )
+            return invalidAdminResponse();
+          pickupPoint = {
+            id: raw["id"],
+            provider: "tcg-locker",
+            name: raw["name"],
+            ...(raw["type"] === "locker" || raw["type"] === "counter" || raw["type"] === "point"
+              ? { type: raw["type"] }
+              : {}),
+            ...(typeof raw["address"] === "string" ? { address: raw["address"] } : {}),
+          };
+        }
         let collectionLocation: AdminOrderSummary["collectionLocation"];
         if (order["collectionLocation"] !== undefined) {
           if (
@@ -709,6 +740,7 @@ export function createAdminApi(client: AdminApiClient) {
           fulfillmentStatus: order["fulfillmentStatus"],
           fulfillmentMethod,
           ...(collectionLocation === undefined ? {} : { collectionLocation }),
+          ...(pickupPoint === undefined ? {} : { pickupPoint }),
           totalCents: order["totalCents"],
           currency: "ZAR",
           createdAt: order["createdAt"],

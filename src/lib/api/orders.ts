@@ -41,7 +41,7 @@ export interface CustomerOrder {
     | "ready_for_collection"
     | "collected"
     | "cancelled";
-  fulfillmentMethod: "delivery" | "collection";
+  fulfillmentMethod: "delivery" | "collection" | "pickup";
   stockReservationStatus: "unreserved" | "reserved" | "committed" | "released";
   shippingQuote?: {
     quoteId?: string;
@@ -92,6 +92,13 @@ export interface CustomerOrder {
     contactEmail?: string;
     contactMobile?: string;
   };
+  pickupPoint?: {
+    id: string;
+    provider: "tcg-locker";
+    name: string;
+    type?: "locker" | "counter" | "point";
+    address?: string;
+  };
   shipmentTracking?: {
     provider: "shiplogic" | "manual";
     reference?: string;
@@ -126,6 +133,15 @@ export interface PayFastCheckout {
   fields: Record<string, string>;
 }
 
+export interface GuestCheckoutSession {
+  checkoutSessionId: string;
+  checkoutReference: string;
+  status: "pending_payment" | "paid" | "payment_reconciliation";
+  expiresAt: string;
+  paymentLinkSent: boolean;
+  replayed: boolean;
+}
+
 export interface CartShippingRate {
   quoteId: string;
   serviceLevel: {
@@ -141,6 +157,16 @@ export interface CartShippingRate {
   retrievedAt?: string;
   optInRateIds?: number[];
   optInTimeBasedRateIds?: number[];
+}
+
+export interface PickupPoint {
+  id: string;
+  provider: "tcg-locker";
+  name: string;
+  type?: "locker" | "counter" | "point";
+  address?: string;
+  distanceKm?: number;
+  raw?: unknown;
 }
 
 export interface ShippingOptInRate {
@@ -427,6 +453,7 @@ function parseOrder(value: unknown): CustomerOrder {
   const orderNumber = value["orderNumber"];
   const items = value["items"];
   const address = value["deliveryAddress"];
+  const pickupPoint = value["pickupPoint"];
   const fulfillmentMethod = value["fulfillmentMethod"] ?? "delivery";
   const collectionLocation = value["collectionLocation"];
   const subtotalCents = value["subtotalCents"];
@@ -442,12 +469,21 @@ function parseOrder(value: unknown): CustomerOrder {
     typeof id !== "string" ||
     typeof orderNumber !== "string" ||
     !Array.isArray(items) ||
-    (fulfillmentMethod !== "delivery" && fulfillmentMethod !== "collection") ||
+    (fulfillmentMethod !== "delivery" &&
+      fulfillmentMethod !== "collection" &&
+      fulfillmentMethod !== "pickup") ||
     (fulfillmentMethod === "delivery" && !record(address)) ||
-    (fulfillmentMethod === "collection" && address !== undefined)
+    (fulfillmentMethod === "collection" && address !== undefined) ||
+    (fulfillmentMethod === "pickup" && !record(pickupPoint))
   )
     invalid();
-  const statuses = ["pending_payment", "paid", "cancelled", "payment_reconciliation", "refunded"] as string[];
+  const statuses = [
+    "pending_payment",
+    "paid",
+    "cancelled",
+    "payment_reconciliation",
+    "refunded",
+  ] as string[];
   const fulfillment = [
     "awaiting_payment",
     "processing",
@@ -499,6 +535,21 @@ function parseOrder(value: unknown): CustomerOrder {
     )
       invalid();
     if (collectionLocation !== undefined) invalid();
+  } else if (fulfillmentMethod === "pickup") {
+    if (
+      !record(pickupPoint) ||
+      typeof pickupPoint["id"] !== "string" ||
+      pickupPoint["provider"] !== "tcg-locker" ||
+      typeof pickupPoint["name"] !== "string" ||
+      (pickupPoint["type"] !== undefined &&
+        pickupPoint["type"] !== "locker" &&
+        pickupPoint["type"] !== "counter" &&
+        pickupPoint["type"] !== "point") ||
+      (pickupPoint["address"] !== undefined && typeof pickupPoint["address"] !== "string") ||
+      collectionLocation !== undefined ||
+      address !== undefined
+    )
+      invalid();
   } else if (
     !record(collectionLocation) ||
     typeof collectionLocation["name"] !== "string" ||
@@ -669,6 +720,55 @@ function parseCartShippingRate(value: unknown): CartShippingRate {
 
 export function createOrdersApi(client: OrdersApiClient) {
   return {
+    async searchPickupPoints(lat: number, lng: number, headers?: HeadersInit): Promise<PickupPoint[]> {
+      const response = await client.request<unknown>(
+        `/shipping/pickup-points?lat=${encodeURIComponent(String(lat))}&lng=${encodeURIComponent(String(lng))}&order_closest=true`,
+        { ...(headers === undefined ? {} : { headers }) },
+      );
+      if (!record(response) || !("data" in response)) invalid();
+      const raw = response["data"];
+      const candidates = Array.isArray(raw)
+        ? raw
+        : record(raw) && Array.isArray(raw["data"])
+          ? raw["data"]
+          : [];
+      return candidates.flatMap((candidate): PickupPoint[] => {
+        if (!record(candidate)) return [];
+        const idValue = candidate["id"] ?? candidate["pickup_point_id"] ?? candidate["pickupPointId"];
+        const id = typeof idValue === "string" || typeof idValue === "number"
+          ? String(idValue)
+          : "";
+        if (!id) return [];
+        const name = typeof candidate["name"] === "string"
+          ? candidate["name"]
+          : typeof candidate["description"] === "string"
+            ? candidate["description"]
+            : `Pickup point ${id}`;
+        const rawType = candidate["type"];
+        const type = rawType === "locker" || rawType === "counter" || rawType === "point"
+          ? rawType
+          : undefined;
+        const addressValue = candidate["address"];
+        const address = typeof addressValue === "string"
+          ? addressValue
+          : record(addressValue)
+            ? [
+                addressValue["street_address"],
+                addressValue["local_area"],
+                addressValue["city"],
+                addressValue["zone"],
+                addressValue["code"],
+              ].filter((part): part is string => typeof part === "string").join(", ")
+            : undefined;
+        return [{
+          id,
+          provider: "tcg-locker",
+          name,
+          ...(type === undefined ? {} : { type }),
+          ...(address === undefined ? {} : { address }),
+        }];
+      });
+    },
     async getFulfillmentOptions(): Promise<FulfillmentOptions> {
       return parseFulfillmentOptions(await client.request<unknown>("/fulfillment-options"));
     },
@@ -719,14 +819,31 @@ export function createOrdersApi(client: OrdersApiClient) {
       return parseShippingOptInRates(response);
     },
     async createCartShippingQuote(
-      addressId: string,
+      addressId: string | undefined,
       selections: CartShippingQuoteSelections = {},
       headers?: HeadersInit,
+      pickupPoint?: {
+        id: string;
+        provider: "tcg-locker";
+        name: string;
+        type?: "locker" | "counter" | "point";
+        address?: string;
+      },
     ): Promise<CartShippingQuote> {
       const response = await client.request<unknown>("/shipping/quote", {
         method: "POST",
         ...(headers === undefined ? {} : { headers }),
-        json: { addressId, ...selections },
+        json: {
+          ...(addressId === undefined ? {} : { addressId }),
+          ...(pickupPoint === undefined ? {} : {
+            pickupPointId: pickupPoint.id,
+            pickupPointProvider: pickupPoint.provider,
+            pickupPointName: pickupPoint.name,
+            ...(pickupPoint.type === undefined ? {} : { pickupPointType: pickupPoint.type }),
+            ...(pickupPoint.address === undefined ? {} : { pickupPointAddress: pickupPoint.address }),
+          }),
+          ...selections,
+        },
       });
       if (
         !record(response) ||
@@ -757,9 +874,10 @@ export function createOrdersApi(client: OrdersApiClient) {
     },
     async createOrder(
       input: {
-        fulfillmentMethod: "delivery" | "collection";
+        fulfillmentMethod: "delivery" | "collection" | "pickup";
         addressId?: string;
         shippingQuoteId?: string;
+        pickupPointId?: string;
       },
       idempotencyKey: string,
       headers?: HeadersInit,
@@ -777,7 +895,8 @@ export function createOrdersApi(client: OrdersApiClient) {
     async createGuestOrder(
       input: {
         customer: { fullName: string; email: string; phone: string };
-        deliveryAddress: {
+        fulfillmentMethod: "delivery" | "collection";
+        deliveryAddress?: {
           addressLine1: string;
           addressLine2?: string;
           localArea?: string;
@@ -791,25 +910,61 @@ export function createOrdersApi(client: OrdersApiClient) {
       },
       idempotencyKey: string,
       headers?: HeadersInit,
-    ): Promise<CustomerOrder> {
+    ): Promise<GuestCheckoutSession> {
       const requestHeaders = new Headers(headers);
       requestHeaders.set("Idempotency-Key", idempotencyKey);
-      const response = await client.request<{ order?: unknown }>("/orders/guest", {
+      const response = await client.request<unknown>("/orders/guest", {
         method: "POST",
         headers: requestHeaders,
         json: input,
       });
-      if (!record(response) || !record(response.order)) invalid();
-      return parseOrder(response.order);
+      if (!record(response)) invalid();
+      const checkoutSessionId = response["checkoutSessionId"];
+      const checkoutReference = response["checkoutReference"];
+      const status = response["status"];
+      const expiresAt = response["expiresAt"];
+      const paymentLinkSent = response["paymentLinkSent"];
+      const replayed = response["replayed"];
+      if (
+        typeof checkoutSessionId !== "string" ||
+        typeof checkoutReference !== "string" ||
+        (status !== "pending_payment" &&
+          status !== "paid" &&
+          status !== "payment_reconciliation") ||
+        typeof expiresAt !== "string" ||
+        !Number.isFinite(Date.parse(expiresAt)) ||
+        typeof paymentLinkSent !== "boolean" ||
+        typeof replayed !== "boolean"
+      )
+        invalid();
+      return {
+        checkoutSessionId,
+        checkoutReference,
+        status,
+        expiresAt,
+        paymentLinkSent,
+        replayed,
+      };
     },
     async createGuestPayFastCheckout(
-      orderId: string,
+      checkoutSessionId: string,
       headers?: HeadersInit,
     ): Promise<PayFastCheckout> {
       const response = await client.request<unknown>(
-        `/orders/guest/${encodeURIComponent(orderId)}/payfast/checkout`,
+        `/orders/guest/${encodeURIComponent(checkoutSessionId)}/payfast/checkout`,
         { method: "POST", ...(headers === undefined ? {} : { headers }), json: {} },
       );
+      return parsePayFastCheckout(response);
+    },
+    async resumeGuestPayFastCheckout(
+      token: string,
+      headers?: HeadersInit,
+    ): Promise<PayFastCheckout> {
+      const response = await client.request<unknown>("/orders/guest/resume/payfast/checkout", {
+        method: "POST",
+        ...(headers === undefined ? {} : { headers }),
+        json: { token },
+      });
       return parsePayFastCheckout(response);
     },
     async getTracking(orderId: string): Promise<OrderTracking> {
@@ -901,6 +1056,12 @@ let configuredOrdersApi: ReturnType<typeof createOrdersApi> | undefined;
 export const ordersApi = {
   getFulfillmentOptions: () =>
     (configuredOrdersApi ??= createOrdersApi(createConfiguredApiClient())).getFulfillmentOptions(),
+  searchPickupPoints: (lat: number, lng: number, headers?: HeadersInit) =>
+    (configuredOrdersApi ??= createOrdersApi(createConfiguredApiClient())).searchPickupPoints(
+      lat,
+      lng,
+      headers,
+    ),
   listCustomerOrders: (page?: number, limit?: number, headers?: HeadersInit) =>
     (configuredOrdersApi ??= createOrdersApi(createConfiguredApiClient())).listCustomerOrders(
       page,
@@ -917,14 +1078,22 @@ export const ordersApi = {
       createConfiguredApiClient(),
     )).getCartShippingOptInRates(addressId),
   createCartShippingQuote: (
-    addressId: string,
+    addressId: string | undefined,
     selections?: CartShippingQuoteSelections,
     headers?: HeadersInit,
+    pickupPoint?: {
+      id: string;
+      provider: "tcg-locker";
+      name: string;
+      type?: "locker" | "counter" | "point";
+      address?: string;
+    },
   ) =>
     (configuredOrdersApi ??= createOrdersApi(createConfiguredApiClient())).createCartShippingQuote(
       addressId,
       selections,
       headers,
+      pickupPoint,
     ),
   selectCartShippingRate: (quoteId: string, rateId: string, headers?: HeadersInit) =>
     (configuredOrdersApi ??= createOrdersApi(createConfiguredApiClient())).selectCartShippingRate(
@@ -934,9 +1103,10 @@ export const ordersApi = {
     ),
   createOrder: (
     input: {
-      fulfillmentMethod: "delivery" | "collection";
+      fulfillmentMethod: "delivery" | "collection" | "pickup";
       addressId?: string;
       shippingQuoteId?: string;
+      pickupPointId?: string;
     },
     idempotencyKey: string,
     headers?: HeadersInit,
@@ -949,7 +1119,8 @@ export const ordersApi = {
   createGuestOrder: (
     input: {
       customer: { fullName: string; email: string; phone: string };
-      deliveryAddress: {
+      fulfillmentMethod: "delivery" | "collection";
+      deliveryAddress?: {
         addressLine1: string;
         addressLine2?: string;
         localArea?: string;
@@ -973,6 +1144,10 @@ export const ordersApi = {
     (configuredOrdersApi ??= createOrdersApi(
       createConfiguredApiClient(),
     )).createGuestPayFastCheckout(orderId, headers),
+  resumeGuestPayFastCheckout: (token: string, headers?: HeadersInit) =>
+    (configuredOrdersApi ??= createOrdersApi(
+      createConfiguredApiClient(),
+    )).resumeGuestPayFastCheckout(token, headers),
   getTracking: (orderId: string) =>
     (configuredOrdersApi ??= createOrdersApi(createConfiguredApiClient())).getTracking(orderId),
   createPayFastCheckout: (orderId: string, headers?: HeadersInit) =>

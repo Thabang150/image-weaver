@@ -10,6 +10,7 @@ import {
   type CustomerOrder,
   type FulfillmentOptions,
   type PayFastCheckout,
+  type PickupPoint,
 } from "@/lib/api/orders";
 import { cartApi } from "@/lib/api/cart";
 import { formatZarCents } from "@/lib/money";
@@ -234,6 +235,10 @@ export function CheckoutPage({
   const [selectedQuote, setSelectedQuote] = useState<string>("");
   const [cartQuoteId, setCartQuoteId] = useState<string>("");
   const [ratesExpireAt, setRatesExpireAt] = useState<number>();
+  const [pickupPoints, setPickupPoints] = useState<PickupPoint[]>([]);
+  const [selectedPickupPoint, setSelectedPickupPoint] = useState<PickupPoint>();
+  const [pickupPointsLoading, setPickupPointsLoading] = useState(false);
+  const [pickupPointsError, setPickupPointsError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [showAddressForm, setShowAddressForm] = useState(false);
@@ -387,6 +392,7 @@ export function CheckoutPage({
   const recoveredAddressMatches = Boolean(
     order &&
     (order.fulfillmentMethod === "collection" ||
+      order.fulfillmentMethod === "pickup" ||
       (selectedAddress && matchesSelectedAddress(order, selectedAddress))),
   );
   const recoveredCartMatches = Boolean(order && matchesOrderCart(order, cart));
@@ -453,8 +459,39 @@ export function CheckoutPage({
   const canCreate = Boolean(
     cart?.items.length &&
     !hasUnavailable &&
-    (fulfillmentMethod === "delivery" ? addressId : collectionAvailable && collectionContactReady),
+    (fulfillmentMethod === "delivery"
+      ? addressId
+      : fulfillmentMethod === "pickup"
+        ? Boolean(selectedPickupPoint)
+        : collectionAvailable && collectionContactReady),
   );
+
+  async function searchPickupPoints() {
+    if (!selectedAddress?.lat || !selectedAddress?.lng) {
+      setPickupPointsError(true);
+      setMessage("This saved address needs coordinates before pickup points can be searched.");
+      return;
+    }
+    setPickupPointsLoading(true);
+    setPickupPointsError(false);
+    setPickupPoints([]);
+    setSelectedPickupPoint(undefined);
+    setRates([]);
+    setSelectedQuote("");
+    setCartQuoteId("");
+    try {
+      const points = await ordersApi.searchPickupPoints(
+        selectedAddress.lat,
+        selectedAddress.lng,
+        checkoutTraceHeaders(),
+      );
+      setPickupPoints(points);
+    } catch {
+      setPickupPointsError(true);
+    } finally {
+      setPickupPointsLoading(false);
+    }
+  }
 
   async function saveAddress(event: FormEvent) {
     event.preventDefault();
@@ -540,10 +577,14 @@ export function CheckoutPage({
 
   async function requestCartQuotes() {
     if (!canCreate || order) return;
-    if (!selectedAddress?.localArea?.trim()) {
+    if (fulfillmentMethod === "delivery" && !selectedAddress?.localArea?.trim()) {
       setMessage(
         "Add the suburb or local area to this saved address before requesting delivery rates. Update it in My account or choose another address.",
       );
+      return;
+    }
+    if (fulfillmentMethod === "pickup" && !selectedPickupPoint) {
+      setMessage("Select a pickup point before requesting delivery rates.");
       return;
     }
     setBusy(true);
@@ -564,9 +605,10 @@ export function CheckoutPage({
         return;
       }
       const response = await ordersApi.createCartShippingQuote(
-        addressId,
+        fulfillmentMethod === "delivery" ? addressId : undefined,
         undefined,
         checkoutTraceHeaders(),
+        fulfillmentMethod === "pickup" ? selectedPickupPoint : undefined,
       );
       setCartQuoteId(response.quoteId);
       setRatesExpireAt(Date.parse(response.expiresAt));
@@ -601,7 +643,8 @@ export function CheckoutPage({
     if (
       !canCreate ||
       recoveryBlocked ||
-      (fulfillmentMethod === "delivery" && (!cartQuoteId || !selectedQuote))
+      ((fulfillmentMethod === "delivery" || fulfillmentMethod === "pickup") &&
+        (!cartQuoteId || !selectedQuote))
     )
       return;
     setBusy(true);
@@ -623,6 +666,9 @@ export function CheckoutPage({
         {
           fulfillmentMethod,
           ...(fulfillmentMethod === "delivery" ? { addressId, shippingQuoteId: cartQuoteId } : {}),
+          ...(fulfillmentMethod === "pickup"
+            ? { shippingQuoteId: cartQuoteId, pickupPointId: selectedPickupPoint?.id }
+            : {}),
         },
         idempotencyKey(user.id, fulfillmentMethod, addressId, latestCart),
         checkoutTraceHeaders(),
@@ -850,6 +896,28 @@ export function CheckoutPage({
               <input
                 type="radio"
                 name="fulfillment-method"
+                checked={fulfillmentMethod === "pickup"}
+                disabled={Boolean(order) || busy}
+                onChange={() => {
+                  setFulfillmentMethod("pickup");
+                  setRates([]);
+                  setSelectedQuote("");
+                  setCartQuoteId("");
+                  setRatesExpireAt(undefined);
+                  setSelectedPickupPoint(undefined);
+                  setMessage(null);
+                }}
+              />
+              <span>
+                <strong>Courier Guy pickup point</strong>
+                <br />
+                Choose a ShipLogic locker or pickup counter near you.
+              </span>
+            </label>
+            <label className="flex items-start gap-3 rounded-md border border-border p-3 text-sm">
+              <input
+                type="radio"
+                name="fulfillment-method"
                 checked={fulfillmentMethod === "collection"}
                 disabled={!collectionAvailable || Boolean(order) || busy}
                 onChange={() => {
@@ -883,6 +951,57 @@ export function CheckoutPage({
               Collection availability could not be loaded. Delivery remains available; refresh
               checkout before selecting collection.
             </p>
+          ) : null}
+          {fulfillmentMethod === "pickup" ? (
+            <div className="mt-5 border-t border-border pt-5">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-lg font-medium">Pickup point</h3>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void searchPickupPoints()}
+                  disabled={busy || pickupPointsLoading || !selectedAddress}
+                >
+                  {pickupPointsLoading ? "Searching…" : "Search nearby"}
+                </Button>
+              </div>
+              {pickupPointsError ? (
+                <p role="status" className="mt-3 text-sm text-destructive">
+                  Pickup points could not be loaded. Check the selected address coordinates and try again.
+                </p>
+              ) : null}
+              {!pickupPointsLoading && !pickupPointsError && pickupPoints.length === 0 ? (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Search near the selected address to show available pickup points.
+                </p>
+              ) : null}
+              {pickupPoints.length > 0 ? (
+                <div className="mt-3 space-y-2">
+                  {pickupPoints.map((point) => (
+                    <label key={point.id} className="flex gap-3 rounded-md border border-border p-3 text-sm">
+                      <input
+                        type="radio"
+                        name="pickup-point"
+                        checked={selectedPickupPoint?.id === point.id}
+                        disabled={Boolean(order) || busy}
+                        onChange={() => {
+                          setSelectedPickupPoint(point);
+                          setRates([]);
+                          setSelectedQuote("");
+                          setCartQuoteId("");
+                          setRatesExpireAt(undefined);
+                        }}
+                      />
+                      <span>
+                        <strong>{point.name}</strong>
+                        {point.type ? ` · ${point.type}` : null}
+                        {point.address ? <><br />{point.address}</> : null}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              ) : null}
+            </div>
           ) : null}
           {fulfillmentMethod === "delivery" ? (
             <div className="mt-5 border-t border-border pt-5">
@@ -1114,6 +1233,24 @@ export function CheckoutPage({
           {busy ? "Creating order…" : "Confirm delivery and create order"}
         </Button>
       ) : null}
+      {!order && fulfillmentMethod === "pickup" && !cartQuoteId ? (
+        <Button
+          className="mt-6"
+          disabled={!canCreate || busy || recoveryBlocked}
+          onClick={() => void requestCartQuotes()}
+        >
+          {busy ? "Requesting pickup-point rates…" : "Request pickup-point rates"}
+        </Button>
+      ) : null}
+      {!order && fulfillmentMethod === "pickup" && cartQuoteId && rates.length > 0 ? (
+        <Button
+          className="mt-6"
+          disabled={!canCreate || busy || recoveryBlocked || !selectedQuote}
+          onClick={() => void create()}
+        >
+          {busy ? "Creating order…" : "Confirm pickup point and create order"}
+        </Button>
+      ) : null}
       {!order && fulfillmentMethod === "collection" ? (
         <Button
           className="mt-6"
@@ -1212,6 +1349,20 @@ export function CheckoutPage({
                 <>
                   <br />
                   Phone: {collectionLocation.contactMobile}
+                </>
+              ) : null}
+            </p>
+          ) : null}
+          {order.fulfillmentMethod === "pickup" && order.pickupPoint ? (
+            <p className="mt-3 text-sm">
+              <strong>Selected pickup point:</strong>
+              <br />
+              {order.pickupPoint.name}
+              {order.pickupPoint.type ? ` · ${order.pickupPoint.type}` : null}
+              {order.pickupPoint.address ? (
+                <>
+                  <br />
+                  {order.pickupPoint.address}
                 </>
               ) : null}
             </p>

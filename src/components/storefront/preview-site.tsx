@@ -86,6 +86,7 @@ interface PreviewSiteProps {
   returnTo: "cart" | "account" | "admin" | undefined;
   verificationToken: string | undefined;
   orderId: string | undefined;
+  resumeToken?: string;
   googleOAuthResult?: "otp" | "error";
   isEmailLink: boolean;
   onClearEmailLink: () => void;
@@ -346,6 +347,7 @@ export function PreviewSite({
   returnTo,
   verificationToken,
   orderId,
+  resumeToken,
   googleOAuthResult,
   isEmailLink,
   onClearEmailLink,
@@ -596,9 +598,37 @@ export function PreviewSite({
   } else if (view === "tracking-detail") {
     content = user && activeOrderId ? <TrackingPage userId={user.id} orderId={activeOrderId} onNavigate={(next, _returnTo, selectedOrderId) => onNavigate(next as PreviewView, undefined, selectedOrderId ?? activeOrderId)} /> : <AccessMessage title="Sign in to view tracking" onAction={() => openCustomerAuth("storefront")} action="Go to login" />;
   } else if (view === "checkout") {
-    content = <GuestCheckoutPage />;
+    content = <GuestCheckoutPage
+      {...(resumeToken === undefined ? {} : { resumeToken })}
+    />;
   } else if (view === "payment-return" || view === "payment-cancel") {
-    content = user ? <PaymentStatePage userId={user.id} orderId={orderId} cancelled={view === "payment-cancel"} onNavigate={(next, selectedOrderId) => onNavigate(next as PreviewView, undefined, selectedOrderId ?? orderId)} /> : <AccessMessage title="Sign in to view payment status" onAction={() => openCustomerAuth("storefront")} action="Go to login" />;
+    content = user ? (
+      <PaymentStatePage
+        userId={user.id}
+        {...(orderId === undefined ? {} : { orderId })}
+        cancelled={view === "payment-cancel"}
+        onNavigate={(next, selectedOrderId) =>
+          onNavigate(next as PreviewView, undefined, selectedOrderId ?? orderId)}
+      />
+    ) : (
+      <section className="mx-auto max-w-3xl rounded-lg border border-border bg-card p-6">
+        <span className="eyebrow">Guest checkout</span>
+        <h1 className="section-title mt-3">
+          {view === "payment-cancel" ? "Payment not completed" : "Payment submitted"}
+        </h1>
+        <p className="mt-4 text-sm text-muted-foreground">
+          {view === "payment-cancel"
+            ? "You can restart checkout from your cart. Your secure payment-resume email is valid for 12 hours."
+            : "PayFast is verifying your payment. We will email your order confirmation after the payment is verified."}
+        </p>
+        <Button
+          className="mt-5"
+          onClick={() => onNavigate(view === "payment-cancel" ? "checkout" : "home")}
+        >
+          {view === "payment-cancel" ? "Return to checkout" : "Continue shopping"}
+        </Button>
+      </section>
+    );
   } else if (view === "cart") {
     content = (
       <CartPage

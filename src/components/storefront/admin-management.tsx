@@ -257,6 +257,9 @@ function OrderManagement() {
         <div className="space-y-4">
           {query.data.orders.map((order: AdminOrderSummary) => {
             const booking = order.shipmentBooking;
+            const fulfillmentNotes = notes[order.id];
+            const fulfillmentNoteDetails =
+              fulfillmentNotes === undefined ? {} : { fulfillmentNotes };
             return (
               <article key={order.id} className="rounded-md border border-border p-4">
                 <div className="flex flex-wrap justify-between gap-2">
@@ -354,7 +357,7 @@ function OrderManagement() {
                           onClick={() => collectionMutation.mutate({
                             orderId: order.id,
                             fulfillmentStatus: "ready_for_dispatch",
-                            details: { fulfillmentNotes: notes[order.id] },
+                            details: fulfillmentNoteDetails,
                           })}
                         >
                           Mark ready for dispatch
@@ -367,7 +370,7 @@ function OrderManagement() {
                           onClick={() => collectionMutation.mutate({
                             orderId: order.id,
                             fulfillmentStatus: "processing",
-                            details: { fulfillmentNotes: notes[order.id] },
+                            details: fulfillmentNoteDetails,
                           })}
                         >
                           Save fulfilment notes
@@ -381,15 +384,25 @@ function OrderManagement() {
                           !trackingNumbers[order.id]?.trim() ||
                           !trackingUrls[order.id]?.trim()
                         }
-                        onClick={() => dispatchMutation.mutate({
-                          orderId: order.id,
-                          courierName: (couriers[order.id] ?? order.courierName ?? "").trim(),
-                          waybillNumber: (trackingNumbers[order.id] ?? order.waybillNumber ?? "").trim(),
-                          trackingUrl: (trackingUrls[order.id] ?? "").trim(),
-                          fulfillmentNotes: notes[order.id],
-                        })}
+                        onClick={() => {
+                          const isResend = order.dispatchEmailStatus === "sent";
+                          const confirmation = isResend
+                            ? `Send the fulfillment and tracking email for ${order.orderNumber} again?`
+                            : `Confirm that the fulfillment details for ${order.orderNumber} are correct and send them to the customer?`;
+                          if (!window.confirm(confirmation)) return;
+                          dispatchMutation.mutate({
+                            orderId: order.id,
+                            courierName: (couriers[order.id] ?? order.courierName ?? "").trim(),
+                            waybillNumber: (trackingNumbers[order.id] ?? order.waybillNumber ?? "").trim(),
+                            trackingUrl: (trackingUrls[order.id] ?? "").trim(),
+                            ...fulfillmentNoteDetails,
+                            ...(isResend ? { resend: true } : {}),
+                          });
+                        }}
                       >
-                        Send dispatch email
+                        {order.dispatchEmailStatus === "sent"
+                          ? "Confirm and resend dispatch email"
+                          : "Confirm and send dispatch email"}
                       </Button>
                     </>
                   ) : null}

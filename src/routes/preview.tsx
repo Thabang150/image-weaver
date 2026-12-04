@@ -54,6 +54,7 @@ export const Route = createFileRoute("/preview")({
     const view = search["view"];
     const returnTo = search["returnTo"];
     const token = search["token"];
+    const resume = search["resume"];
     const emailLink = search["emailLink"];
     const orderId = search["orderId"];
     const google = search["google"];
@@ -62,6 +63,7 @@ export const Route = createFileRoute("/preview")({
       ...(isPreviewView(view) ? { view } : {}),
       ...(isPreviewReturnTarget(returnTo) ? { returnTo } : {}),
       ...(typeof token === "string" ? { token } : {}),
+      ...(typeof resume === "string" && /^[a-f\d]{64}$/i.test(resume) ? { resume } : {}),
       ...(typeof orderId === "string" && /^[a-f\d]{24}$/i.test(orderId) ? { orderId } : {}),
       ...(emailLink === 1 || emailLink === "1" ? { emailLink: 1 as const } : {}),
       ...(google === "otp" || google === "error" ? { google } : {}),
@@ -160,6 +162,7 @@ function Preview() {
         returnTo={search.returnTo}
         verificationToken={search.token}
         orderId={search.orderId}
+        resumeToken={search.resume}
         googleOAuthResult={search.google}
         isEmailLink={search.emailLink === 1}
         onClearGoogleOAuthResult={() => {

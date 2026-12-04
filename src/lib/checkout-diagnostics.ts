@@ -20,6 +20,12 @@ type CheckoutEvent =
   | "checkout.guest.form.submitted"
   | "checkout.guest.validation.failed"
   | "checkout.guest.validation.succeeded"
+  | "checkout.guest.resume.started"
+  | "checkout.guest.resume.succeeded"
+  | "checkout.guest.resume.failed"
+  | "checkout.guest.session.create.started"
+  | "checkout.guest.session.create.succeeded"
+  | "checkout.guest.session.create.failed"
   | "checkout.guest.order.create.started"
   | "checkout.guest.order.create.succeeded"
   | "checkout.guest.order.create.failed"
@@ -35,6 +41,7 @@ type CheckoutEvent =
 
 interface CheckoutDiagnostic {
   orderId?: string;
+  checkoutSessionId?: string;
   status?: string;
   durationMs?: number;
   httpStatus?: number | undefined;
@@ -78,6 +85,9 @@ export function logCheckoutDiagnostic(
     event,
     traceId: getCheckoutTraceId(),
     ...(isSafeId(details.orderId) ? { orderId: details.orderId } : {}),
+    ...(isSafeId(details.checkoutSessionId)
+      ? { checkoutSessionId: details.checkoutSessionId }
+      : {}),
     ...(isSafeState(details.status) ? { status: details.status } : {}),
     ...(isFiniteNonNegative(details.durationMs)
       ? { durationMs: Math.round(details.durationMs) }

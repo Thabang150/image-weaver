@@ -840,14 +840,14 @@ export function AdminOrdersWorkspace() {
       </div>
 
       <div className="admin-order-metrics" aria-label="Order summary">
-        <SummaryCard label="All orders" value={ordersQuery.data?.metrics.totalOrders} />
+        <SummaryCard label="All orders" value={ordersQuery.data?.metrics?.totalOrders} />
         <SummaryCard
           label="Awaiting payment"
-          value={ordersQuery.data?.metrics.awaitingPayment}
+          value={ordersQuery.data?.metrics?.awaitingPayment}
         />
-        <SummaryCard label="Paid to fulfil" value={ordersQuery.data?.metrics.paidToFulfil} />
-        <SummaryCard label="Dispatched" value={ordersQuery.data?.metrics.dispatched} />
-        <SummaryCard label="Delivered / collected" value={ordersQuery.data?.metrics.completed} />
+        <SummaryCard label="Paid to fulfil" value={ordersQuery.data?.metrics?.paidToFulfil} />
+        <SummaryCard label="Dispatched" value={ordersQuery.data?.metrics?.dispatched} />
+        <SummaryCard label="Delivered / collected" value={ordersQuery.data?.metrics?.completed} />
       </div>
 
       <form className="admin-filter-form admin-order-filter-form" onSubmit={applyFilters}>

@@ -222,7 +222,7 @@ export interface AdminDispatchEmailPreview {
 export interface AdminOrderListResponse {
   orders: AdminOrderSummary[];
   pagination: InventoryList["pagination"];
-  metrics: AdminOrderMetrics;
+  metrics?: AdminOrderMetrics;
 }
 
 export type AdminApiClient = Pick<ReturnType<typeof createApiClient>, "request">;
@@ -245,9 +245,15 @@ function parseAdminOrderItems(value: unknown): AdminOrderItem[] {
       !isSafeInteger(item["quantity"]) ||
       !isSafeInteger(item["unitPriceCents"]) ||
       !isSafeInteger(item["lineSubtotalCents"]) ||
-      (item["sku"] !== undefined && typeof item["sku"] !== "string") ||
-      (item["description"] !== undefined && typeof item["description"] !== "string") ||
-      (item["imageUrl"] !== undefined && typeof item["imageUrl"] !== "string")
+      (item["sku"] !== undefined &&
+        item["sku"] !== null &&
+        typeof item["sku"] !== "string") ||
+      (item["description"] !== undefined &&
+        item["description"] !== null &&
+        typeof item["description"] !== "string") ||
+      (item["imageUrl"] !== undefined &&
+        item["imageUrl"] !== null &&
+        typeof item["imageUrl"] !== "string")
     )
       return invalidAdminResponse();
     return {
@@ -346,7 +352,7 @@ function parseAdminOrderDetail(value: unknown): AdminOrderDetail {
   });
 
   let dispatchEmailStatus: AdminOrderSummary["dispatchEmailStatus"];
-  if (value["dispatchEmailStatus"] !== undefined) {
+  if (value["dispatchEmailStatus"] !== undefined && value["dispatchEmailStatus"] !== null) {
     if (
       value["dispatchEmailStatus"] !== "not_sent" &&
       value["dispatchEmailStatus"] !== "sending" &&
@@ -958,28 +964,42 @@ export function createAdminApi(client: AdminApiClient) {
           dateFrom: filters.dateFrom,
           dateTo: filters.dateTo,
         })}`,
+        { cache: "no-store", retryNotModified: true },
       );
       if (
         !isRecord(response) ||
         !Array.isArray(response["orders"]) ||
-        !isRecord(response["pagination"]) ||
-        !isRecord(response["metrics"])
+        !isRecord(response["pagination"])
       )
         return invalidAdminResponse();
       const pagination = response["pagination"];
-      const metrics = response["metrics"];
       if (
         !isSafeInteger(pagination["page"]) ||
         !isSafeInteger(pagination["limit"]) ||
         !isSafeInteger(pagination["total"]) ||
-        !isSafeInteger(pagination["totalPages"]) ||
-        !isSafeInteger(metrics["totalOrders"]) ||
-        !isSafeInteger(metrics["awaitingPayment"]) ||
-        !isSafeInteger(metrics["paidToFulfil"]) ||
-        !isSafeInteger(metrics["dispatched"]) ||
-        !isSafeInteger(metrics["completed"])
+        !isSafeInteger(pagination["totalPages"])
       )
         return invalidAdminResponse();
+      let metrics: AdminOrderMetrics | undefined;
+      if (response["metrics"] !== undefined && response["metrics"] !== null) {
+        const rawMetrics = response["metrics"];
+        if (
+          !isRecord(rawMetrics) ||
+          !isSafeInteger(rawMetrics["totalOrders"]) ||
+          !isSafeInteger(rawMetrics["awaitingPayment"]) ||
+          !isSafeInteger(rawMetrics["paidToFulfil"]) ||
+          !isSafeInteger(rawMetrics["dispatched"]) ||
+          !isSafeInteger(rawMetrics["completed"])
+        )
+          return invalidAdminResponse();
+        metrics = {
+          totalOrders: rawMetrics["totalOrders"],
+          awaitingPayment: rawMetrics["awaitingPayment"],
+          paidToFulfil: rawMetrics["paidToFulfil"],
+          dispatched: rawMetrics["dispatched"],
+          completed: rawMetrics["completed"],
+        };
+      }
       const orders = response["orders"].map((order): AdminOrderSummary => {
         if (
           !isRecord(order) ||
@@ -1002,7 +1022,7 @@ export function createAdminApi(client: AdminApiClient) {
         )
           return invalidAdminResponse();
         let pickupPoint: AdminOrderSummary["pickupPoint"];
-        if (order["pickupPoint"] !== undefined) {
+        if (order["pickupPoint"] !== undefined && order["pickupPoint"] !== null) {
           const raw = order["pickupPoint"];
           if (
             !isRecord(raw) ||
@@ -1022,7 +1042,7 @@ export function createAdminApi(client: AdminApiClient) {
           };
         }
         let collectionLocation: AdminOrderSummary["collectionLocation"];
-        if (order["collectionLocation"] !== undefined) {
+        if (order["collectionLocation"] !== undefined && order["collectionLocation"] !== null) {
           if (
             !isRecord(order["collectionLocation"]) ||
             typeof order["collectionLocation"]["name"] !== "string" ||
@@ -1058,13 +1078,14 @@ export function createAdminApi(client: AdminApiClient) {
         if (order["shipmentBooking"] !== undefined && order["shipmentBooking"] !== null) {
           if (
             !isRecord(order["shipmentBooking"]) ||
-            typeof order["shipmentBooking"]["status"] !== "string" ||
-            !isSafeInteger(order["shipmentBooking"]["attempts"])
+            typeof order["shipmentBooking"]["status"] !== "string"
           )
             return invalidAdminResponse();
           shipmentBooking = {
             status: order["shipmentBooking"]["status"],
-            attempts: order["shipmentBooking"]["attempts"],
+            attempts: isSafeInteger(order["shipmentBooking"]["attempts"])
+              ? order["shipmentBooking"]["attempts"]
+              : 0,
             ...(typeof order["shipmentBooking"]["providerShipmentId"] === "string"
               ? { providerShipmentId: order["shipmentBooking"]["providerShipmentId"] }
               : {}),
@@ -1080,7 +1101,10 @@ export function createAdminApi(client: AdminApiClient) {
           };
         }
         let dispatchEmailStatus: AdminOrderSummary["dispatchEmailStatus"];
-        if (order["dispatchEmailStatus"] !== undefined) {
+        if (
+          order["dispatchEmailStatus"] !== undefined &&
+          order["dispatchEmailStatus"] !== null
+        ) {
           if (
             order["dispatchEmailStatus"] !== "not_sent" &&
             order["dispatchEmailStatus"] !== "sending" &&
@@ -1163,13 +1187,7 @@ export function createAdminApi(client: AdminApiClient) {
           total: pagination["total"],
           totalPages: pagination["totalPages"],
         },
-        metrics: {
-          totalOrders: metrics["totalOrders"],
-          awaitingPayment: metrics["awaitingPayment"],
-          paidToFulfil: metrics["paidToFulfil"],
-          dispatched: metrics["dispatched"],
-          completed: metrics["completed"],
-        },
+        ...(metrics === undefined ? {} : { metrics }),
       };
     },
     async getOrder(orderId: string): Promise<AdminOrderDetail> {

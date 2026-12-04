@@ -83,6 +83,8 @@ export interface ApiClientOptions {
 
 export interface ApiRequestOptions {
   method?: string;
+  cache?: RequestCache;
+  retryNotModified?: boolean;
   headers?: HeadersInit;
   json?: unknown;
   body?: BodyInit;
@@ -210,6 +212,7 @@ function isJsonResponse(response: Response): boolean {
 }
 
 async function readResponseBody(response: Response): Promise<unknown> {
+  if (response.status === 304) return undefined;
   const text = await response.text();
   if (!text) return undefined;
   if (!isJsonResponse(response)) return text;
@@ -413,6 +416,7 @@ export function createApiClient(options: ApiClientOptions) {
       headers: new Headers(headers),
       credentials: "include",
     };
+    if (requestOptions.cache !== undefined) init.cache = requestOptions.cache;
     if (body !== undefined) init.body = body;
     if (requestOptions.signal) init.signal = requestOptions.signal;
 
@@ -466,6 +470,15 @@ export function createApiClient(options: ApiClientOptions) {
         );
       }
       throw error;
+    }
+    if (response.status === 304 && requestOptions.retryNotModified && method === "GET") {
+      response = await sendRequest({ ...init, cache: "reload" });
+      if (response.status === 304) {
+        throw new ApiResponseError(
+          response.status,
+          "Backend returned 304 without a cached representation after revalidation.",
+        );
+      }
     }
     if (endpoint === "/auth/admin/register") {
       console.info("[admin-registration] Registration response received.", response.status);

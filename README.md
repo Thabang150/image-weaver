@@ -39,6 +39,8 @@ These infrastructure settings are not provisioned by this repository and staging
 
 The administrator catalogue UI accepts image references only. Set the frontend `VITE_PRODUCT_IMAGE_ALLOWED_HOSTS` to a comma-separated list of approved HTTPS image hostnames, and configure the matching backend `PRODUCT_IMAGE_ALLOWED_HOSTS`; file uploads are not supported.
 
+The admin fulfilment workspace can link to the Courier Guy portal when `VITE_COURIER_GUY_PORTAL_URL` is configured in the frontend build environment. Set it to the verified portal destination for your account; the workspace does not assume or invent a Courier Guy URL. This is a public navigation URL, not a credential.
+
 ## Checkout delivery address
 
 Checkout offers optional Google Places API (New) address suggestions and always retains editable manual address fields. Set `VITE_GOOGLE_MAPS_API_KEY` in the frontend `.env.local` for local development and in the Vercel environment used to build the storefront. Vite embeds this public browser key in the frontend bundle; never use a server-side secret key or commit the key. Enable Maps JavaScript API and Places API (New) in the associated Google Cloud project, configure billing, and restrict the browser key to the storefront's website origins and required APIs. The widget restricts suggestions to South Africa and requests only address components, formatted address, and location after a customer selects a result. Google handles autocomplete session tokens through the Place Autocomplete Element. If the key is missing or Google is unavailable, customers can continue with manual entry.

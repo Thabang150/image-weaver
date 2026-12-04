@@ -2780,6 +2780,282 @@ body {
 .healthyways-preview-scope .preview-home-products .preview-section-kicker {
   margin-bottom: 12px;
 }
+.admin-order-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 12px;
+  margin: 18px 0;
+}
+.admin-order-metric {
+  display: grid;
+  gap: 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--background);
+  padding: 14px;
+}
+.admin-order-metric span,
+.admin-order-eyebrow {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.admin-order-metric strong {
+  font-size: 22px;
+}
+.admin-order-filter-form {
+  align-items: end;
+}
+.admin-order-filter-actions,
+.admin-order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.admin-order-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.admin-order-table {
+  width: 100%;
+  min-width: 880px;
+  border-collapse: collapse;
+  text-align: left;
+}
+.admin-order-table th,
+.admin-order-table td {
+  border-bottom: 1px solid var(--border);
+  padding: 11px 12px;
+  vertical-align: middle;
+}
+.admin-order-table th {
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.admin-order-table td small {
+  display: block;
+  margin-top: 3px;
+  color: var(--muted-foreground);
+}
+.admin-order-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.admin-order-needs-fulfilment {
+  background: color-mix(in srgb, var(--primary) 5%, var(--background));
+}
+.admin-order-pagination,
+.admin-order-detail-header,
+.admin-order-panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.admin-order-pagination {
+  margin-top: 14px;
+}
+.admin-order-selected {
+  margin-top: 22px;
+}
+.admin-order-detail {
+  display: grid;
+  gap: 16px;
+  border-top: 2px solid var(--border);
+  padding-top: 20px;
+}
+.admin-order-detail-header h3,
+.admin-order-detail-header p {
+  margin: 0;
+}
+.admin-order-detail-header h3 {
+  margin: 2px 0 5px;
+}
+.admin-order-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+.admin-order-panel {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 14px;
+}
+.admin-order-panel h4,
+.admin-order-panel h5,
+.admin-order-panel p {
+  margin: 0;
+}
+.admin-order-facts,
+.admin-order-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.admin-order-facts > div,
+.admin-order-totals > div {
+  min-width: 0;
+}
+.admin-order-facts dt,
+.admin-order-totals dt {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.admin-order-facts dd,
+.admin-order-totals dd {
+  overflow-wrap: anywhere;
+  margin: 3px 0 0;
+}
+.admin-order-fact-wide {
+  grid-column: 1 / -1;
+}
+.admin-order-products,
+.admin-order-timeline {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.admin-order-products li {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 9px;
+}
+.admin-order-products li:last-child {
+  border-bottom: 0;
+}
+.admin-order-products img {
+  width: 52px;
+  height: 52px;
+  border-radius: 4px;
+  object-fit: cover;
+}
+.admin-order-products li > div,
+.admin-order-timeline li {
+  display: grid;
+  gap: 4px;
+}
+.admin-order-products span,
+.admin-order-timeline span {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.admin-order-totals {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.admin-order-grand-total {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+  font-weight: 700;
+}
+.admin-order-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.admin-order-form-grid label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+  font-size: 12px;
+}
+.admin-order-form-grid input,
+.admin-order-form-grid textarea {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--background);
+  color: var(--foreground);
+  padding: 8px 10px;
+}
+.admin-order-form-grid textarea {
+  min-height: 84px;
+}
+.admin-order-form-wide {
+  grid-column: 1 / -1;
+}
+.admin-order-shipment-panel {
+  grid-column: 1 / -1;
+}
+.admin-order-email-preview {
+  display: grid;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.admin-order-email-preview iframe {
+  width: 100%;
+  min-height: 520px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: #fff;
+}
+.admin-order-email-preview pre {
+  overflow: auto;
+  max-height: 320px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 12px;
+}
+.admin-order-email-history {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.admin-order-email-history h5 {
+  margin-bottom: 10px;
+}
+.admin-order-feedback,
+.admin-order-warning {
+  border-left: 3px solid var(--destructive);
+  padding: 8px 10px;
+  color: var(--destructive);
+}
+.admin-order-empty {
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+  padding: 18px;
+  text-align: center;
+}
+@media (max-width: 760px) {
+  .admin-order-detail-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-order-filter-form,
+  .admin-order-form-grid,
+  .admin-order-facts,
+  .admin-order-totals {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-order-form-wide,
+  .admin-order-fact-wide,
+  .admin-order-grand-total,
+  .admin-order-shipment-panel {
+    grid-column: auto;
+  }
+  .admin-order-panel-heading {
+    align-items: flex-start;
+  }
+  .admin-order-email-preview iframe {
+    min-height: 420px;
+  }
+}
 .healthyways-preview-scope .preview-home-products .preview-home-section-heading h2 {
   font-size: clamp(34px, 4vw, 50px);
 }

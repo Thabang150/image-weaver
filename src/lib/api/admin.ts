@@ -114,19 +114,23 @@ export interface AdminOrderSummary {
     postalCode: string;
     deliveryInstructions?: string;
   };
-  items?: Array<{
-    productId: string;
-    name: string;
-    quantity: number;
-    unitPriceCents: number;
-    lineSubtotalCents: number;
-  }>;
+  items?: AdminOrderItem[];
   shippingQuote?: { chargeCents: number };
   fulfillmentNotes?: string;
   courierName?: string;
   waybillNumber?: string;
-  dispatchEmailStatus?: "not_sent" | "sent" | "failed";
+  dispatchEmailStatus?: "not_sent" | "sending" | "sent" | "failed";
   dispatchEmailSentAt?: string;
+  shipmentTracking?: {
+    provider: "shiplogic" | "manual";
+    reference?: string;
+    trackingUrl?: string;
+    status?: string;
+    statusUpdatedAt?: string;
+    bookedAt?: string;
+    dispatchedAt?: string;
+    deliveredAt?: string;
+  };
   status: string;
   fulfillmentStatus: string;
   fulfillmentMethod: "delivery" | "collection" | "pickup";
@@ -158,6 +162,69 @@ export interface AdminOrderSummary {
   };
 }
 
+export interface AdminOrderItem {
+  productId: string;
+  name: string;
+  sku?: string;
+  description?: string;
+  quantity: number;
+  unitPriceCents: number;
+  lineSubtotalCents: number;
+  imageUrl?: string;
+}
+
+export interface AdminOrderMetrics {
+  totalOrders: number;
+  awaitingPayment: number;
+  paidToFulfil: number;
+  dispatched: number;
+  completed: number;
+}
+
+export interface AdminOrderFilters {
+  q?: string;
+  paymentStatus?: string;
+  fulfillmentStatus?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export interface AdminOrderDetail extends AdminOrderSummary {
+  items: AdminOrderItem[];
+  paymentAttempts: Array<{
+    id: string;
+    merchantReference: string;
+    status: string;
+    amountCents: number;
+    currency: "ZAR";
+    transactionId?: string;
+    paymentStatus?: string;
+    createdAt: string;
+    updatedAt: string;
+    completedAt?: string;
+  }>;
+  dispatchEmailHistory: Array<{
+    status: "sent" | "failed";
+    recipient: string;
+    attemptedAt: string;
+    providerMessageId?: string;
+    failureCode?: "provider_rejected" | "provider_error";
+  }>;
+}
+
+export interface AdminDispatchEmailPreview {
+  to: string;
+  subject: string;
+  text: string;
+  html: string;
+}
+
+export interface AdminOrderListResponse {
+  orders: AdminOrderSummary[];
+  pagination: InventoryList["pagination"];
+  metrics: AdminOrderMetrics;
+}
+
 export type AdminApiClient = Pick<ReturnType<typeof createApiClient>, "request">;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -166,6 +233,279 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function isSafeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value);
+}
+
+function parseAdminOrderItems(value: unknown): AdminOrderItem[] {
+  if (!Array.isArray(value)) return invalidAdminResponse();
+  return value.map((item): AdminOrderItem => {
+    if (
+      !isRecord(item) ||
+      typeof item["productId"] !== "string" ||
+      typeof item["name"] !== "string" ||
+      !isSafeInteger(item["quantity"]) ||
+      !isSafeInteger(item["unitPriceCents"]) ||
+      !isSafeInteger(item["lineSubtotalCents"]) ||
+      (item["sku"] !== undefined && typeof item["sku"] !== "string") ||
+      (item["description"] !== undefined && typeof item["description"] !== "string") ||
+      (item["imageUrl"] !== undefined && typeof item["imageUrl"] !== "string")
+    )
+      return invalidAdminResponse();
+    return {
+      productId: item["productId"],
+      name: item["name"],
+      ...(typeof item["sku"] === "string" ? { sku: item["sku"] } : {}),
+      ...(typeof item["description"] === "string" ? { description: item["description"] } : {}),
+      quantity: item["quantity"],
+      unitPriceCents: item["unitPriceCents"],
+      lineSubtotalCents: item["lineSubtotalCents"],
+      ...(typeof item["imageUrl"] === "string" ? { imageUrl: item["imageUrl"] } : {}),
+    };
+  });
+}
+
+function parseAdminOrderDetail(value: unknown): AdminOrderDetail {
+  if (
+    !isRecord(value) ||
+    typeof value["id"] !== "string" ||
+    typeof value["orderNumber"] !== "string" ||
+    typeof value["customerEmail"] !== "string" ||
+    typeof value["status"] !== "string" ||
+    typeof value["fulfillmentStatus"] !== "string" ||
+    !isSafeInteger(value["totalCents"]) ||
+    value["currency"] !== "ZAR" ||
+    typeof value["createdAt"] !== "string" ||
+    !Array.isArray(value["paymentAttempts"]) ||
+    !Array.isArray(value["dispatchEmailHistory"])
+  )
+    return invalidAdminResponse();
+
+  const fulfillmentMethod = value["fulfillmentMethod"] ?? "delivery";
+  if (
+    fulfillmentMethod !== "delivery" &&
+    fulfillmentMethod !== "collection" &&
+    fulfillmentMethod !== "pickup"
+  )
+    return invalidAdminResponse();
+
+  const paymentAttempts = value["paymentAttempts"].map((attempt) => {
+    if (
+      !isRecord(attempt) ||
+      typeof attempt["id"] !== "string" ||
+      typeof attempt["merchantReference"] !== "string" ||
+      typeof attempt["status"] !== "string" ||
+      !isSafeInteger(attempt["amountCents"]) ||
+      attempt["currency"] !== "ZAR" ||
+      typeof attempt["createdAt"] !== "string" ||
+      typeof attempt["updatedAt"] !== "string"
+    )
+      return invalidAdminResponse();
+    return {
+      id: attempt["id"],
+      merchantReference: attempt["merchantReference"],
+      status: attempt["status"],
+      amountCents: attempt["amountCents"],
+      currency: "ZAR" as const,
+      ...(typeof attempt["transactionId"] === "string"
+        ? { transactionId: attempt["transactionId"] }
+        : {}),
+      ...(typeof attempt["paymentStatus"] === "string"
+        ? { paymentStatus: attempt["paymentStatus"] }
+        : {}),
+      createdAt: attempt["createdAt"],
+      updatedAt: attempt["updatedAt"],
+      ...(typeof attempt["completedAt"] === "string"
+        ? { completedAt: attempt["completedAt"] }
+        : {}),
+    };
+  });
+  const dispatchEmailHistory = value["dispatchEmailHistory"].map((attempt) => {
+    if (
+      !isRecord(attempt) ||
+      (attempt["status"] !== "sent" && attempt["status"] !== "failed") ||
+      typeof attempt["recipient"] !== "string" ||
+      typeof attempt["attemptedAt"] !== "string" ||
+      (attempt["providerMessageId"] !== undefined &&
+        typeof attempt["providerMessageId"] !== "string") ||
+      (attempt["failureCode"] !== undefined &&
+        attempt["failureCode"] !== "provider_rejected" &&
+        attempt["failureCode"] !== "provider_error")
+    )
+      return invalidAdminResponse();
+    return {
+      status: attempt["status"],
+      recipient: attempt["recipient"],
+      attemptedAt: attempt["attemptedAt"],
+      ...(typeof attempt["providerMessageId"] === "string"
+        ? { providerMessageId: attempt["providerMessageId"] }
+        : {}),
+      ...(attempt["failureCode"] === "provider_rejected" ||
+      attempt["failureCode"] === "provider_error"
+        ? { failureCode: attempt["failureCode"] }
+        : {}),
+    };
+  });
+
+  let dispatchEmailStatus: AdminOrderSummary["dispatchEmailStatus"];
+  if (value["dispatchEmailStatus"] !== undefined) {
+    if (
+      value["dispatchEmailStatus"] !== "not_sent" &&
+      value["dispatchEmailStatus"] !== "sending" &&
+      value["dispatchEmailStatus"] !== "sent" &&
+      value["dispatchEmailStatus"] !== "failed"
+    )
+      return invalidAdminResponse();
+    dispatchEmailStatus = value["dispatchEmailStatus"];
+  }
+  let shipmentTracking: AdminOrderSummary["shipmentTracking"];
+  if (value["shipmentTracking"] !== undefined && value["shipmentTracking"] !== null) {
+    const tracking = value["shipmentTracking"];
+    if (
+      !isRecord(tracking) ||
+      (tracking["provider"] !== "shiplogic" && tracking["provider"] !== "manual")
+    )
+      return invalidAdminResponse();
+    shipmentTracking = {
+      provider: tracking["provider"],
+      ...(typeof tracking["reference"] === "string" ? { reference: tracking["reference"] } : {}),
+      ...(typeof tracking["trackingUrl"] === "string"
+        ? { trackingUrl: tracking["trackingUrl"] }
+        : {}),
+      ...(typeof tracking["status"] === "string" ? { status: tracking["status"] } : {}),
+      ...(typeof tracking["statusUpdatedAt"] === "string"
+        ? { statusUpdatedAt: tracking["statusUpdatedAt"] }
+        : {}),
+      ...(typeof tracking["bookedAt"] === "string" ? { bookedAt: tracking["bookedAt"] } : {}),
+      ...(typeof tracking["dispatchedAt"] === "string"
+        ? { dispatchedAt: tracking["dispatchedAt"] }
+        : {}),
+      ...(typeof tracking["deliveredAt"] === "string"
+        ? { deliveredAt: tracking["deliveredAt"] }
+        : {}),
+    };
+  }
+  const address = value["deliveryAddress"];
+  let deliveryAddress: AdminOrderSummary["deliveryAddress"];
+  if (address !== undefined && address !== null) {
+    if (
+      !isRecord(address) ||
+      typeof address["recipientName"] !== "string" ||
+      typeof address["phoneNumber"] !== "string" ||
+      typeof address["addressLine1"] !== "string" ||
+      typeof address["city"] !== "string" ||
+      typeof address["province"] !== "string" ||
+      typeof address["postalCode"] !== "string"
+    )
+      return invalidAdminResponse();
+    deliveryAddress = {
+      recipientName: address["recipientName"],
+      phoneNumber: address["phoneNumber"],
+      addressLine1: address["addressLine1"],
+      ...(typeof address["addressLine2"] === "string"
+        ? { addressLine2: address["addressLine2"] }
+        : {}),
+      ...(typeof address["localArea"] === "string" ? { localArea: address["localArea"] } : {}),
+      city: address["city"],
+      province: address["province"],
+      postalCode: address["postalCode"],
+      ...(typeof address["deliveryInstructions"] === "string"
+        ? { deliveryInstructions: address["deliveryInstructions"] }
+        : {}),
+    };
+  }
+  let pickupPoint: AdminOrderSummary["pickupPoint"];
+  if (value["pickupPoint"] !== undefined && value["pickupPoint"] !== null) {
+    const raw = value["pickupPoint"];
+    if (
+      !isRecord(raw) ||
+      typeof raw["id"] !== "string" ||
+      raw["provider"] !== "tcg-locker" ||
+      typeof raw["name"] !== "string"
+    )
+      return invalidAdminResponse();
+    pickupPoint = {
+      id: raw["id"],
+      provider: "tcg-locker",
+      name: raw["name"],
+      ...(raw["type"] === "locker" || raw["type"] === "counter" || raw["type"] === "point"
+        ? { type: raw["type"] }
+        : {}),
+      ...(typeof raw["address"] === "string" ? { address: raw["address"] } : {}),
+    };
+  }
+  let collectionLocation: AdminOrderSummary["collectionLocation"];
+  if (value["collectionLocation"] !== undefined && value["collectionLocation"] !== null) {
+    const raw = value["collectionLocation"];
+    if (
+      !isRecord(raw) ||
+      typeof raw["name"] !== "string" ||
+      typeof raw["address"] !== "string"
+    )
+      return invalidAdminResponse();
+    collectionLocation = {
+      name: raw["name"],
+      address: raw["address"],
+      ...(typeof raw["instructions"] === "string" ? { instructions: raw["instructions"] } : {}),
+      ...(typeof raw["contactName"] === "string" ? { contactName: raw["contactName"] } : {}),
+      ...(typeof raw["contactEmail"] === "string" ? { contactEmail: raw["contactEmail"] } : {}),
+      ...(typeof raw["contactMobile"] === "string" ? { contactMobile: raw["contactMobile"] } : {}),
+    };
+  }
+  let shipmentBooking: AdminOrderSummary["shipmentBooking"] = null;
+  const booking = value["shipmentBooking"];
+  if (booking !== undefined && booking !== null) {
+    if (!isRecord(booking) || typeof booking["status"] !== "string")
+      return invalidAdminResponse();
+    shipmentBooking = {
+      status: booking["status"],
+      attempts: isSafeInteger(booking["attempts"]) ? booking["attempts"] : 0,
+      ...(typeof booking["providerShipmentId"] === "string"
+        ? { providerShipmentId: booking["providerShipmentId"] }
+        : {}),
+      ...(typeof booking["trackingReference"] === "string"
+        ? { trackingReference: booking["trackingReference"] }
+        : {}),
+      ...(typeof booking["lastErrorCode"] === "string"
+        ? { lastErrorCode: booking["lastErrorCode"] }
+        : {}),
+      ...(typeof booking["bookedAt"] === "string" ? { bookedAt: booking["bookedAt"] } : {}),
+    };
+  }
+
+  return {
+    id: value["id"],
+    orderNumber: value["orderNumber"],
+    ...(typeof value["isGuest"] === "boolean" ? { isGuest: value["isGuest"] } : {}),
+    ...(typeof value["customerName"] === "string" ? { customerName: value["customerName"] } : {}),
+    ...(typeof value["customerPhone"] === "string" ? { customerPhone: value["customerPhone"] } : {}),
+    customerEmail: value["customerEmail"],
+    ...(isSafeInteger(value["subtotalCents"]) ? { subtotalCents: value["subtotalCents"] } : {}),
+    ...(deliveryAddress === undefined ? {} : { deliveryAddress }),
+    items: parseAdminOrderItems(value["items"]),
+    ...(isRecord(value["shippingQuote"]) && isSafeInteger(value["shippingQuote"]["chargeCents"])
+      ? { shippingQuote: { chargeCents: value["shippingQuote"]["chargeCents"] } }
+      : {}),
+    ...(typeof value["fulfillmentNotes"] === "string"
+      ? { fulfillmentNotes: value["fulfillmentNotes"] }
+      : {}),
+    ...(typeof value["courierName"] === "string" ? { courierName: value["courierName"] } : {}),
+    ...(typeof value["waybillNumber"] === "string" ? { waybillNumber: value["waybillNumber"] } : {}),
+    ...(dispatchEmailStatus === undefined ? {} : { dispatchEmailStatus }),
+    ...(typeof value["dispatchEmailSentAt"] === "string"
+      ? { dispatchEmailSentAt: value["dispatchEmailSentAt"] }
+      : {}),
+    ...(shipmentTracking === undefined ? {} : { shipmentTracking }),
+    status: value["status"],
+    fulfillmentStatus: value["fulfillmentStatus"],
+    fulfillmentMethod,
+    ...(pickupPoint === undefined ? {} : { pickupPoint }),
+    ...(collectionLocation === undefined ? {} : { collectionLocation }),
+    totalCents: value["totalCents"],
+    currency: "ZAR",
+    createdAt: value["createdAt"],
+    shipmentBooking,
+    paymentAttempts,
+    dispatchEmailHistory,
+  };
 }
 
 function isAdminStatus(value: unknown): value is AdminInventoryItem["status"] {
@@ -606,20 +946,38 @@ export function createAdminApi(client: AdminApiClient) {
     async getOrders(
       page = 1,
       limit = 20,
-    ): Promise<{ orders: AdminOrderSummary[]; pagination: InventoryList["pagination"] }> {
-      const response = await client.request<unknown>(`/admin/orders${buildQuery({ page, limit })}`);
+      filters: AdminOrderFilters = {},
+    ): Promise<AdminOrderListResponse> {
+      const response = await client.request<unknown>(
+        `/admin/orders${buildQuery({
+          page,
+          limit,
+          q: filters.q,
+          paymentStatus: filters.paymentStatus,
+          fulfillmentStatus: filters.fulfillmentStatus,
+          dateFrom: filters.dateFrom,
+          dateTo: filters.dateTo,
+        })}`,
+      );
       if (
         !isRecord(response) ||
         !Array.isArray(response["orders"]) ||
-        !isRecord(response["pagination"])
+        !isRecord(response["pagination"]) ||
+        !isRecord(response["metrics"])
       )
         return invalidAdminResponse();
       const pagination = response["pagination"];
+      const metrics = response["metrics"];
       if (
         !isSafeInteger(pagination["page"]) ||
         !isSafeInteger(pagination["limit"]) ||
         !isSafeInteger(pagination["total"]) ||
-        !isSafeInteger(pagination["totalPages"])
+        !isSafeInteger(pagination["totalPages"]) ||
+        !isSafeInteger(metrics["totalOrders"]) ||
+        !isSafeInteger(metrics["awaitingPayment"]) ||
+        !isSafeInteger(metrics["paidToFulfil"]) ||
+        !isSafeInteger(metrics["dispatched"]) ||
+        !isSafeInteger(metrics["completed"])
       )
         return invalidAdminResponse();
       const orders = response["orders"].map((order): AdminOrderSummary => {
@@ -632,7 +990,8 @@ export function createAdminApi(client: AdminApiClient) {
           typeof order["fulfillmentStatus"] !== "string" ||
           !isSafeInteger(order["totalCents"]) ||
           order["currency"] !== "ZAR" ||
-          typeof order["createdAt"] !== "string"
+          typeof order["createdAt"] !== "string" ||
+          !Array.isArray(order["items"])
         )
           return invalidAdminResponse();
         const fulfillmentMethod = order["fulfillmentMethod"] ?? "delivery";
@@ -720,6 +1079,50 @@ export function createAdminApi(client: AdminApiClient) {
               : {}),
           };
         }
+        let dispatchEmailStatus: AdminOrderSummary["dispatchEmailStatus"];
+        if (order["dispatchEmailStatus"] !== undefined) {
+          if (
+            order["dispatchEmailStatus"] !== "not_sent" &&
+            order["dispatchEmailStatus"] !== "sending" &&
+            order["dispatchEmailStatus"] !== "sent" &&
+            order["dispatchEmailStatus"] !== "failed"
+          )
+            return invalidAdminResponse();
+          dispatchEmailStatus = order["dispatchEmailStatus"];
+        }
+        let shipmentTracking: AdminOrderSummary["shipmentTracking"];
+        if (order["shipmentTracking"] !== undefined && order["shipmentTracking"] !== null) {
+          const rawTracking = order["shipmentTracking"];
+          if (
+            !isRecord(rawTracking) ||
+            (rawTracking["provider"] !== "manual" && rawTracking["provider"] !== "shiplogic")
+          )
+            return invalidAdminResponse();
+          shipmentTracking = {
+            provider: rawTracking["provider"],
+            ...(typeof rawTracking["reference"] === "string"
+              ? { reference: rawTracking["reference"] }
+              : {}),
+            ...(typeof rawTracking["trackingUrl"] === "string"
+              ? { trackingUrl: rawTracking["trackingUrl"] }
+              : {}),
+            ...(typeof rawTracking["status"] === "string"
+              ? { status: rawTracking["status"] }
+              : {}),
+            ...(typeof rawTracking["statusUpdatedAt"] === "string"
+              ? { statusUpdatedAt: rawTracking["statusUpdatedAt"] }
+              : {}),
+            ...(typeof rawTracking["bookedAt"] === "string"
+              ? { bookedAt: rawTracking["bookedAt"] }
+              : {}),
+            ...(typeof rawTracking["dispatchedAt"] === "string"
+              ? { dispatchedAt: rawTracking["dispatchedAt"] }
+              : {}),
+            ...(typeof rawTracking["deliveredAt"] === "string"
+              ? { deliveredAt: rawTracking["deliveredAt"] }
+              : {}),
+          };
+        }
         return {
           id: order["id"],
           orderNumber: order["orderNumber"],
@@ -728,7 +1131,7 @@ export function createAdminApi(client: AdminApiClient) {
           ...(typeof order["customerPhone"] === "string" ? { customerPhone: order["customerPhone"] } : {}),
           customerEmail: order["customerEmail"],
           ...(isSafeInteger(order["subtotalCents"]) ? { subtotalCents: order["subtotalCents"] } : {}),
-          ...(Array.isArray(order["items"]) ? { items: order["items"] as AdminOrderSummary["items"] } : {}),
+          items: parseAdminOrderItems(order["items"]),
           ...(isRecord(order["deliveryAddress"]) ? { deliveryAddress: order["deliveryAddress"] as AdminOrderSummary["deliveryAddress"] } : {}),
           ...(isRecord(order["shippingQuote"]) && isSafeInteger(order["shippingQuote"]["chargeCents"])
             ? { shippingQuote: { chargeCents: order["shippingQuote"]["chargeCents"] } }
@@ -736,6 +1139,11 @@ export function createAdminApi(client: AdminApiClient) {
           ...(typeof order["fulfillmentNotes"] === "string" ? { fulfillmentNotes: order["fulfillmentNotes"] } : {}),
           ...(typeof order["courierName"] === "string" ? { courierName: order["courierName"] } : {}),
           ...(typeof order["waybillNumber"] === "string" ? { waybillNumber: order["waybillNumber"] } : {}),
+          ...(dispatchEmailStatus === undefined ? {} : { dispatchEmailStatus }),
+          ...(typeof order["dispatchEmailSentAt"] === "string"
+            ? { dispatchEmailSentAt: order["dispatchEmailSentAt"] }
+            : {}),
+          ...(shipmentTracking === undefined ? {} : { shipmentTracking }),
           status: order["status"],
           fulfillmentStatus: order["fulfillmentStatus"],
           fulfillmentMethod,
@@ -755,6 +1163,52 @@ export function createAdminApi(client: AdminApiClient) {
           total: pagination["total"],
           totalPages: pagination["totalPages"],
         },
+        metrics: {
+          totalOrders: metrics["totalOrders"],
+          awaitingPayment: metrics["awaitingPayment"],
+          paidToFulfil: metrics["paidToFulfil"],
+          dispatched: metrics["dispatched"],
+          completed: metrics["completed"],
+        },
+      };
+    },
+    async getOrder(orderId: string): Promise<AdminOrderDetail> {
+      return parseAdminOrderDetail(
+        await client.request<unknown>(`/admin/orders/${encodeURIComponent(orderId)}`),
+      );
+    },
+    async saveManualShipment(
+      orderId: string,
+      input: {
+        courierName: string;
+        waybillNumber: string;
+        trackingUrl: string;
+        dispatchDate: string;
+        fulfillmentNotes?: string;
+      },
+    ): Promise<void> {
+      await client.request<unknown>(
+        `/admin/orders/${encodeURIComponent(orderId)}/shipment/manual`,
+        { method: "PUT", json: input },
+      );
+    },
+    async getDispatchEmailPreview(orderId: string): Promise<AdminDispatchEmailPreview> {
+      const response = await client.request<unknown>(
+        `/admin/orders/${encodeURIComponent(orderId)}/dispatch-email/preview`,
+      );
+      if (
+        !isRecord(response) ||
+        typeof response["to"] !== "string" ||
+        typeof response["subject"] !== "string" ||
+        typeof response["text"] !== "string" ||
+        typeof response["html"] !== "string"
+      )
+        return invalidAdminResponse();
+      return {
+        to: response["to"],
+        subject: response["subject"],
+        text: response["text"],
+        html: response["html"],
       };
     },
     async retryShipmentBooking(orderId: string): Promise<void> {
@@ -821,15 +1275,7 @@ export function createAdminApi(client: AdminApiClient) {
     },
     async sendDispatchEmail(
       orderId: string,
-      payload: {
-        courierName: string;
-        waybillNumber: string;
-        trackingUrl: string;
-        dispatchDate?: string;
-        message?: string;
-        fulfillmentNotes?: string;
-        resend?: boolean;
-      },
+      payload: { resend?: boolean },
     ): Promise<{ sent: boolean }> {
       const response = await client.request<unknown>(
         `/admin/orders/${encodeURIComponent(orderId)}/dispatch-email`,
@@ -904,7 +1350,15 @@ export const adminApi = {
     report: Parameters<ReturnType<typeof createAdminApi>["getAnalytics"]>[0],
     options?: Parameters<ReturnType<typeof createAdminApi>["getAnalytics"]>[1],
   ) => getConfiguredAdminApi().getAnalytics(report, options),
-  getOrders: (page?: number, limit?: number) => getConfiguredAdminApi().getOrders(page, limit),
+  getOrders: (...options: Parameters<ReturnType<typeof createAdminApi>["getOrders"]>) =>
+    getConfiguredAdminApi().getOrders(...options),
+  getOrder: (orderId: string) => getConfiguredAdminApi().getOrder(orderId),
+  saveManualShipment: (
+    orderId: string,
+    input: Parameters<ReturnType<typeof createAdminApi>["saveManualShipment"]>[1],
+  ) => getConfiguredAdminApi().saveManualShipment(orderId, input),
+  getDispatchEmailPreview: (orderId: string) =>
+    getConfiguredAdminApi().getDispatchEmailPreview(orderId),
   retryShipmentBooking: (orderId: string) => getConfiguredAdminApi().retryShipmentBooking(orderId),
   cancelShipment: (orderId: string) => getConfiguredAdminApi().cancelShipment(orderId),
   getShipmentWaybill: (orderId: string) => getConfiguredAdminApi().getShipmentWaybill(orderId),
@@ -927,15 +1381,7 @@ export const adminApi = {
   ) => getConfiguredAdminApi().updateOrderFulfillment(orderId, fulfillmentStatus, details),
   sendDispatchEmail: (
     orderId: string,
-    payload: {
-      courierName: string;
-      waybillNumber: string;
-      trackingUrl: string;
-      dispatchDate?: string;
-      message?: string;
-      fulfillmentNotes?: string;
-      resend?: boolean;
-    },
+    payload: Parameters<ReturnType<typeof createAdminApi>["sendDispatchEmail"]>[1],
   ) => getConfiguredAdminApi().sendDispatchEmail(orderId, payload),
   createProduct: (payload: Record<string, unknown>) =>
     getConfiguredAdminApi().createProduct(payload),

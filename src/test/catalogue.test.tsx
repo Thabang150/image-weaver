@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Catalogue } from "@/components/storefront/catalogue";
 import { LaunchExperience } from "@/routes/index";
+import { getSellingPriceCents } from "@/lib/api/catalogue";
 import { formatZarCents } from "@/lib/money";
+import { getPrimaryProductImageUrl, getResponsiveProductImage } from "@/lib/image-url";
 
 const category = {
   id: "category-1",
@@ -19,21 +21,36 @@ const product = {
   id: "product-1",
   name: "Aloe product",
   slug: "aloe-product",
+  shortDescription: "A short product summary for the listing.",
   description: "A product description from the catalogue.",
   category: { id: category.id, name: category.name, slug: category.slug },
   priceCents: 14550,
+  priceConfirmed: true,
+  isAvailable: true,
   imageReferences: [],
   createdAt: "2026-10-01T00:00:00.000Z",
   updatedAt: "2026-10-01T00:00:00.000Z",
 };
 
+const productListing = {
+  id: product.id,
+  name: product.name,
+  slug: product.slug,
+  shortDescription: product.shortDescription,
+  category: product.category,
+  priceCents: product.priceCents,
+  priceConfirmed: true,
+  stockQuantity: 10,
+  isAvailable: true,
+};
+
 const productList = {
-  products: [product],
+  products: [productListing],
   pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
 };
 
 function withProductFields(fields: Record<string, unknown> = {}) {
-  return { ...product, ...fields };
+  return { ...productListing, ...fields };
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -99,7 +116,7 @@ describe("public catalogue", () => {
           formatZarCents(product.priceCents).replace(/\u00a0/g, " "),
       ),
     ).toBeVisible();
-    expect(screen.getByText(product.description)).toBeVisible();
+    expect(screen.getByText(product.shortDescription)).toBeVisible();
 
     fireEvent.click(screen.getByRole("button", { name: "View details for Aloe product" }));
     expect(onSelectProduct).toHaveBeenCalledWith("aloe-product");
@@ -174,6 +191,69 @@ describe("public catalogue", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Backend returned an invalid catalogue response.",
+    );
+  });
+
+  it("keeps an unpriced product in the catalogue without exposing a fabricated price", async () => {
+    const unpricedProduct = {
+      ...productListing,
+      priceCents: null,
+      priceConfirmed: false,
+      isAvailable: false,
+    };
+    installApi((url) =>
+      url.pathname.endsWith("/categories")
+        ? jsonResponse({ categories: [category] })
+        : jsonResponse({
+            products: [productListing, unpricedProduct],
+            pagination: { ...productList.pagination, total: 2 },
+          }),
+    );
+    renderCatalogue();
+
+    expect(await screen.findByText("Price unavailable")).toBeVisible();
+    expect(screen.getByText("This product is not currently available to purchase.")).toBeVisible();
+    expect(screen.getByText(product.name)).toBeVisible();
+    const addButtons = screen.getAllByRole("button", { name: "Add to cart" });
+    expect(addButtons[0]).toBeEnabled();
+    expect(addButtons[1]).toBeDisabled();
+    expect(getSellingPriceCents({
+      priceCents: null,
+      priceConfirmed: false,
+    })).toBeUndefined();
+  });
+
+  it("prioritizes only the first catalogue image and lazy-loads later cards", async () => {
+    const products = [0, 1, 2].map((index) => ({
+      ...productListing,
+      id: `product-${index + 1}`,
+      name: `Aloe product ${index + 1}`,
+      slug: `aloe-product-${index + 1}`,
+      primaryImageReference:
+        `https://res.cloudinary.com/healthyways/image/upload/aloe-${index + 1}.jpg`,
+    }));
+    installApi((url) =>
+      url.pathname.endsWith("/categories")
+        ? jsonResponse({ categories: [category] })
+        : jsonResponse({
+            products,
+            pagination: { ...productList.pagination, total: products.length },
+          }),
+    );
+    renderCatalogue();
+
+    const first = await screen.findByRole("img", { name: "Aloe product 1 product image" });
+    const second = screen.getByRole("img", { name: "Aloe product 2 product image" });
+    const third = screen.getByRole("img", { name: "Aloe product 3 product image" });
+    expect(first).toHaveAttribute("loading", "eager");
+    expect(first).toHaveAttribute("fetchPriority", "high");
+    expect(second).toHaveAttribute("loading", "eager");
+    expect(second).toHaveAttribute("fetchPriority", "auto");
+    expect(third).toHaveAttribute("loading", "lazy");
+    expect(third).toHaveAttribute("fetchPriority", "auto");
+    expect(first).toHaveAttribute(
+      "src",
+      "https://res.cloudinary.com/healthyways/image/upload/f_auto,q_auto,c_fill,g_auto,w_240,h_240/aloe-1.jpg",
     );
   });
 
@@ -266,7 +346,7 @@ describe("public catalogue", () => {
       url.pathname.endsWith("/categories")
         ? jsonResponse({ categories: [category] })
         : jsonResponse({
-            products: [{ ...product, category: null }],
+            products: [{ ...productListing, category: null }],
             pagination: productList.pagination,
           }),
     );
@@ -426,8 +506,46 @@ describe("public catalogue", () => {
 
     expect(await screen.findByRole("img", { name: "Aloe product image 1" })).toHaveAttribute(
       "src",
-      "https://res.cloudinary.com/healthyways/image/upload/aloe.jpg",
+      "https://res.cloudinary.com/healthyways/image/upload/f_auto,q_auto,c_fill,g_auto,w_240,h_240/aloe.jpg",
     );
+  });
+
+  it("uses the selected primary image without reordering gallery references", async () => {
+    vi.stubEnv("VITE_PRODUCT_IMAGE_ALLOWED_HOSTS", "images.example.test");
+    const firstImage = "https://images.example.test/aloe-front.jpg";
+    const primaryImage = "https://images.example.test/aloe-primary.jpg";
+    const productWithPrimaryImage = {
+      ...product,
+      imageReferences: [firstImage, primaryImage],
+      primaryImageReference: primaryImage,
+    };
+    installApi(() => jsonResponse({ product: productWithPrimaryImage }));
+    renderCatalogue(product.slug);
+
+    const images = await screen.findAllByRole("img", { name: /Aloe product image \d/ });
+    expect(images[0]).toHaveAttribute("src", firstImage);
+    expect(images[1]).toHaveAttribute("src", primaryImage);
+    expect(images[1]).toHaveAttribute("fetchPriority", "high");
+  });
+
+  it("transforms only Cloudinary image URLs and preserves the original for other allowed hosts", () => {
+    const cloudinary = getResponsiveProductImage(
+      "https://res.cloudinary.com/healthyways/image/upload/v123/products/aloe.jpg",
+      [240, 480],
+    );
+    expect(cloudinary?.src).toBe(
+      "https://res.cloudinary.com/healthyways/image/upload/f_auto,q_auto,c_fill,g_auto,w_240,h_240/v123/products/aloe.jpg",
+    );
+    expect(cloudinary?.srcSet).toContain("w_480,h_480/v123/products/aloe.jpg 480w");
+    expect(
+      getResponsiveProductImage("https://images.example.test/aloe.jpg", [240]),
+    ).toBeUndefined();
+    expect(
+      getPrimaryProductImageUrl(
+        "https://images.example.test/removed.jpg",
+        ["https://images.example.test/aloe.jpg"],
+      ),
+    ).toBe("https://images.example.test/aloe.jpg");
   });
 
   it("accepts configured approved hosts when they are supplied as full HTTPS URLs", async () => {

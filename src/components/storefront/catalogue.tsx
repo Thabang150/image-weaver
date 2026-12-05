@@ -8,13 +8,25 @@ import { ApiHttpError, ApiResponseError } from "@/lib/api/client";
 import {
   catalogueApi,
   getSellingPriceCents,
+  type PublicProductCard,
+  type PublicProductListing,
   type PublicProduct,
 } from "@/lib/api/catalogue";
-import { getAllowedProductImageUrls } from "@/lib/image-url";
+import {
+  getAllowedProductImageUrls,
+  getPrimaryProductImageUrl,
+  getResponsiveProductImage,
+} from "@/lib/image-url";
 import { formatZarCents } from "@/lib/money";
 
-function getPrimaryImageUrl(product: PublicProduct): string | undefined {
-  return getAllowedProductImageUrls(product.imageReferences)[0];
+function getPrimaryImageUrl(
+  product: Pick<PublicProductCard, "primaryImageReference"> &
+    Partial<Pick<PublicProduct, "imageReferences">>,
+): string | undefined {
+  return getPrimaryProductImageUrl(
+    product.primaryImageReference,
+    product.imageReferences ?? [],
+  );
 }
 
 function getProductGallery(product: PublicProduct): string[] {
@@ -25,11 +37,15 @@ export function ProductPrice({
   product,
   className,
 }: {
-  product: PublicProduct;
+  product: PublicProductCard;
   className?: string;
 }) {
   const salePriceCents = product.salePriceCents;
   const classes = ["product-price", className].filter(Boolean).join(" ");
+
+  if (!product.priceConfirmed || product.priceCents === null) {
+    return <p className={classes}>Price unavailable</p>;
+  }
 
   if (salePriceCents === undefined) {
     return <p className={classes}>{formatZarCents(product.priceCents)}</p>;
@@ -45,7 +61,11 @@ export function ProductPrice({
   );
 }
 
-export function ProductStockNotice({ product }: { product: PublicProduct }) {
+export function ProductStockNotice({ product }: { product: PublicProductCard }) {
+  if (!product.priceConfirmed || product.priceCents === null) {
+    return <p className="product-stock-notice product-stock-out">This product is not currently available to purchase.</p>;
+  }
+
   if (product.stockQuantity === 0) {
     return <p className="product-stock-notice product-stock-out">Out of stock</p>;
   }
@@ -71,13 +91,21 @@ function ProductImage({
   product,
   altText,
   className,
+  priority = false,
+  eager = false,
 }: {
-  product: PublicProduct;
+  product: PublicProductListing;
   altText: string;
   className?: string;
+  priority?: boolean;
+  eager?: boolean;
 }) {
   const [hasError, setHasError] = useState(false);
+  const [useOriginal, setUseOriginal] = useState(false);
   const imageUrl = getPrimaryImageUrl(product);
+  const responsiveImage = imageUrl
+    ? getResponsiveProductImage(imageUrl, [240, 360, 480, 640])
+    : undefined;
 
   if (!imageUrl || hasError) {
     return (
@@ -93,11 +121,22 @@ function ProductImage({
 
   return (
     <img
-      src={imageUrl}
+      src={useOriginal ? imageUrl : responsiveImage?.src ?? imageUrl}
+      srcSet={useOriginal ? undefined : responsiveImage?.srcSet}
+      sizes="(max-width: 640px) calc(50vw - 28px), (max-width: 1100px) calc(33vw - 16px), 280px"
       alt={altText}
       className={className ?? "product-image"}
-      loading="lazy"
-      onError={() => setHasError(true)}
+      width={480}
+      height={480}
+      loading={priority || eager ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : "auto"}
+      onError={() => {
+        if (!useOriginal && responsiveImage) {
+          setUseOriginal(true);
+          return;
+        }
+        setHasError(true);
+      }}
     />
   );
 }
@@ -105,13 +144,19 @@ function ProductImage({
 function ProductGalleryImage({
   productName,
   imageUrl,
+  priority,
   index,
 }: {
   productName: string;
   imageUrl: string;
+  priority: boolean;
   index: number;
 }) {
   const [hasError, setHasError] = useState(false);
+  const [useOriginal, setUseOriginal] = useState(false);
+  const responsiveImage = getResponsiveProductImage(imageUrl, [240, 360, 480], {
+    aspectRatio: 1,
+  });
 
   if (hasError) {
     return (
@@ -127,13 +172,38 @@ function ProductGalleryImage({
 
   return (
     <img
-      src={imageUrl}
+      src={useOriginal ? imageUrl : responsiveImage?.src ?? imageUrl}
+      srcSet={useOriginal ? undefined : responsiveImage?.srcSet}
+      sizes="(max-width: 760px) calc(100vw - 64px), 240px"
       alt={`${productName} image ${index + 1}`}
       className="product-detail-image"
-      loading="lazy"
-      onError={() => setHasError(true)}
+      width={480}
+      height={480}
+      loading={priority ? "eager" : "lazy"}
+      fetchPriority={priority ? "high" : "auto"}
+      onError={() => {
+        if (!useOriginal && responsiveImage) {
+          setUseOriginal(true);
+          return;
+        }
+        setHasError(true);
+      }}
     />
   );
+}
+
+function getCartProduct(product: PublicProductCard) {
+  const priceCents = getSellingPriceCents(product);
+  return {
+    id: product.id,
+    name: product.name,
+    slug: product.slug,
+    ...(priceCents === undefined ? {} : { priceCents }),
+    ...(product.stockQuantity === undefined
+      ? {}
+      : { stockQuantity: product.stockQuantity }),
+    isAvailable: product.isAvailable,
+  };
 }
 
 interface CatalogueProps {
@@ -252,12 +322,14 @@ function ProductCardSkeleton() {
 
 function ShopProductCard({
   product,
+  index,
   onSelectProduct,
 }: {
-  product: PublicProduct;
+  product: PublicProductListing;
+  index: number;
   onSelectProduct: CatalogueProps["onSelectProduct"];
 }) {
-  const summary = product.shortDescription ?? product.description;
+  const summary = product.shortDescription;
   return (
     <article className="shop-card">
       <button
@@ -271,13 +343,14 @@ function ShopProductCard({
           product={product}
           altText={`${product.name} product image`}
           className="shop-card-image"
+          priority={index === 0}
+          eager={index === 1}
         />
       </button>
       <div className="shop-card-body">
         <span className="product-category">{product.category.name}</span>
         <h3 className="shop-card-title">{product.name}</h3>
         <p className="shop-card-summary">{summary}</p>
-        {summary !== product.description ? <p className="sr-only">{product.description}</p> : null}
         {product.packaging ? (
           <p className="product-packaging">
             {product.packaging.amount} {product.packaging.unit}
@@ -287,17 +360,9 @@ function ShopProductCard({
         <ProductPrice product={product} className="shop-card-price" />
         <div className="shop-card-actions">
           <CartAddButton
-            product={{
-              id: product.id,
-              name: product.name,
-              slug: product.slug,
-              priceCents: getSellingPriceCents(product),
-              ...(product.stockQuantity !== undefined
-                ? { stockQuantity: product.stockQuantity }
-                : {}),
-              ...(product.isAvailable !== undefined ? { isAvailable: product.isAvailable } : {}),
-            }}
+            product={getCartProduct(product)}
             quantity={1}
+            disabled={getSellingPriceCents(product) === undefined}
           >
             Add to cart
           </CartAddButton>
@@ -516,8 +581,13 @@ function ProductListing({
             className={`shop-grid${productsQuery.isFetching ? " is-refreshing" : ""}`}
             aria-busy={productsQuery.isFetching}
           >
-            {productList.products.map((product) => (
-              <ShopProductCard key={product.id} product={product} onSelectProduct={onSelectProduct} />
+            {productList.products.map((product, index) => (
+              <ShopProductCard
+                key={product.id}
+                product={product}
+                index={index}
+                onSelectProduct={onSelectProduct}
+              />
             ))}
           </div>
           {productList.pagination.totalPages > 1 ? (
@@ -698,6 +768,8 @@ function ProductDetail({
     queryKey: ["catalogue", "product", slug],
     queryFn: () => catalogueApi.getProductBySlug(slug),
   });
+  const product = productQuery.data?.product;
+  const sellingPriceCents = product ? getSellingPriceCents(product) : undefined;
 
   return (
     <>
@@ -722,15 +794,16 @@ function ProductDetail({
             </Button>
           ) : null}
         </div>
-      ) : productQuery.data ? (
+      ) : product ? (
         <article className="product-detail">
-          <div className="product-gallery" aria-label={`${productQuery.data.product.name} images`}>
-            {getProductGallery(productQuery.data.product).length > 0 ? (
-              getProductGallery(productQuery.data.product).map((imageUrl, index) => (
+          <div className="product-gallery" aria-label={`${product.name} images`}>
+            {getProductGallery(product).length > 0 ? (
+              getProductGallery(product).map((imageUrl, index) => (
                 <ProductGalleryImage
-                  key={`${productQuery.data.product.id}-${imageUrl}`}
-                  productName={productQuery.data.product.name}
+                  key={`${product.id}-${imageUrl}`}
+                  productName={product.name}
                   imageUrl={imageUrl}
+                  priority={imageUrl === getPrimaryImageUrl(product)}
                   index={index}
                 />
               ))
@@ -738,40 +811,30 @@ function ProductDetail({
               <div
                 className="product-image-placeholder product-detail-placeholder"
                 role="img"
-                aria-label={`${productQuery.data.product.name} image unavailable`}
+                aria-label={`${product.name} image unavailable`}
               >
                 <span>Image unavailable</span>
               </div>
             )}
           </div>
-          <span className="product-category">{productQuery.data.product.category.name}</span>
+          <span className="product-category">{product.category.name}</span>
           <h2 id="catalogue-title" className="section-title mt-3">
-            {productQuery.data.product.name}
+            {product.name}
           </h2>
-          <p className="product-detail-description">{productQuery.data.product.description}</p>
-          <ProductStockNotice product={productQuery.data.product} />
-          <ProductPrice product={productQuery.data.product} className="product-detail-price" />
-          {productQuery.data.product.packaging ? (
+          <p className="product-detail-description">{product.description}</p>
+          <ProductStockNotice product={product} />
+          <ProductPrice product={product} className="product-detail-price" />
+          {product.packaging ? (
             <p className="product-packaging">
-              {productQuery.data.product.packaging.amount}{" "}
-              {productQuery.data.product.packaging.unit}
+              {product.packaging.amount}{" "}
+              {product.packaging.unit}
             </p>
           ) : null}
           <div className="product-detail-actions">
             <CartAddButton
-              product={{
-                id: productQuery.data.product.id,
-                name: productQuery.data.product.name,
-                slug: productQuery.data.product.slug,
-                priceCents: getSellingPriceCents(productQuery.data.product),
-                ...(productQuery.data.product.stockQuantity !== undefined
-                  ? { stockQuantity: productQuery.data.product.stockQuantity }
-                  : {}),
-                ...(productQuery.data.product.isAvailable !== undefined
-                  ? { isAvailable: productQuery.data.product.isAvailable }
-                  : {}),
-              }}
+              product={getCartProduct(product)}
               quantity={1}
+              disabled={sellingPriceCents === undefined}
             >
               Add to cart
             </CartAddButton>

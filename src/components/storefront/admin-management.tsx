@@ -11,7 +11,10 @@ import {
   type AdminProduct,
   type InventoryList,
 } from "@/lib/api/admin";
-import { isAllowedProductImageUrl } from "@/lib/image-url";
+import {
+  getResponsiveProductImage,
+  isAllowedProductImageUrl,
+} from "@/lib/image-url";
 
 type AdminSection = "overview" | "products" | "categories" | "inventory" | "analytics";
 type ProductStatus = AdminProduct["status"];
@@ -641,15 +644,27 @@ function ImagePreview({
   className?: string;
 }) {
   const [failed, setFailed] = useState(false);
+  const [useOriginal, setUseOriginal] = useState(false);
+  const responsiveImage = getResponsiveProductImage(source, [96, 160, 320], {
+    crop: "limit",
+  });
   return failed ? (
     <span className="admin-image-placeholder">Image unavailable</span>
   ) : (
     <img
       className={className}
-      src={source}
+      src={useOriginal ? source : responsiveImage?.src ?? source}
+      srcSet={useOriginal ? undefined : responsiveImage?.srcSet}
+      sizes="140px"
       alt={alt}
       loading="lazy"
-      onError={() => setFailed(true)}
+      onError={() => {
+        if (!useOriginal && responsiveImage) {
+          setUseOriginal(true);
+          return;
+        }
+        setFailed(true);
+      }}
     />
   );
 }
@@ -1344,7 +1359,10 @@ function ProductEditor({
             {form.imageReferences.map((reference, index) => (
               <div className="admin-upload-preview admin-saved-image" key={reference}>
                 {isAllowedProductImageUrl(reference) ? (
-                  <img src={reference} alt={`Product image ${index + 1}`} loading="lazy" />
+                  <ImagePreview
+                    source={reference}
+                    alt={`Product image ${index + 1}`}
+                  />
                 ) : (
                   <span className="admin-image-placeholder">Image preview unavailable</span>
                 )}

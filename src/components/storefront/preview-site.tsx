@@ -33,8 +33,15 @@ import {
 } from "@/lib/api/auth";
 import { isAdminUser } from "@/lib/auth/authorization";
 import { ordersApi } from "@/lib/api/orders";
-import { catalogueApi, getSellingPriceCents, type PublicProduct } from "@/lib/api/catalogue";
-import { getAllowedProductImageUrls } from "@/lib/image-url";
+import {
+  catalogueApi,
+  getSellingPriceCents,
+  type PublicProductListing,
+} from "@/lib/api/catalogue";
+import {
+  getPrimaryProductImageUrl,
+  getResponsiveProductImage,
+} from "@/lib/image-url";
 import { formatZarCents } from "@/lib/money";
 import { Brand, ContactActions } from "@/components/wellness";
 import { GuestCheckoutPage } from "@/components/storefront/guest-checkout";
@@ -785,9 +792,13 @@ function AccessMessage({
   );
 }
 
-function PreviewHomeProductImage({ product }: { product: PublicProduct }) {
+function PreviewHomeProductImage({ product }: { product: PublicProductListing }) {
   const [failed, setFailed] = useState(false);
-  const image = getAllowedProductImageUrls(product.imageReferences)[0];
+  const [useOriginal, setUseOriginal] = useState(false);
+  const image = getPrimaryProductImageUrl(product.primaryImageReference);
+  const responsiveImage = image
+    ? getResponsiveProductImage(image, [320, 480, 640], { aspectRatio: 1.14 })
+    : undefined;
 
   if (!image || failed) {
     return (
@@ -799,10 +810,20 @@ function PreviewHomeProductImage({ product }: { product: PublicProduct }) {
 
   return (
     <img
-      src={image}
+      src={useOriginal ? image : responsiveImage?.src ?? image}
+      srcSet={useOriginal ? undefined : responsiveImage?.srcSet}
+      sizes="(max-width: 640px) 80vw, 320px"
       alt={product.name}
+      width={480}
+      height={547}
       loading="lazy"
-      onError={() => setFailed(true)}
+      onError={() => {
+        if (!useOriginal && responsiveImage) {
+          setUseOriginal(true);
+          return;
+        }
+        setFailed(true);
+      }}
     />
   );
 }
@@ -980,6 +1001,7 @@ function PreviewHome({
         ) : (
           <div className="preview-featured-grid preview-home-product-grid">
             {featured.data.products.map((product) => {
+              const sellingPriceCents = getSellingPriceCents(product);
               return (
                 <article className="preview-featured-card" key={product.id}>
                   <button
@@ -1005,15 +1027,16 @@ function PreviewHome({
                       id: product.id,
                       name: product.name,
                       slug: product.slug,
-                      priceCents: getSellingPriceCents(product),
-                      ...(product.stockQuantity !== undefined
-                        ? { stockQuantity: product.stockQuantity }
-                        : {}),
-                      ...(product.isAvailable !== undefined
-                        ? { isAvailable: product.isAvailable }
-                        : {}),
+                      ...(sellingPriceCents === undefined
+                        ? {}
+                        : { priceCents: sellingPriceCents }),
+                      ...(product.stockQuantity === undefined
+                        ? {}
+                        : { stockQuantity: product.stockQuantity }),
+                      isAvailable: product.isAvailable,
                     }}
                     quantity={1}
+                    disabled={sellingPriceCents === undefined}
                   >
                     Add to bag
                   </CartAddButton>

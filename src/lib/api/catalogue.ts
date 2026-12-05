@@ -10,20 +10,33 @@ export interface PublicCategory {
   updatedAt: string;
 }
 
-export interface PublicProduct {
+export interface PublicProductCard {
   id: string;
   name: string;
   slug: string;
-  description: string;
   category: {
     id: string;
     name: string;
     slug: string;
   };
-  priceCents: number;
+  priceCents: number | null;
+  priceConfirmed: boolean;
   salePriceCents?: number;
   stockQuantity?: number;
-  isAvailable?: boolean;
+  isAvailable: boolean;
+  primaryImageReference?: string;
+}
+
+export interface PublicProductListing extends PublicProductCard {
+  shortDescription: string;
+  packaging?: {
+    amount: number;
+    unit: string;
+  };
+}
+
+export interface PublicProduct extends PublicProductCard {
+  description: string;
   imageReferences: string[];
   shortDescription?: string;
   productForm?: "capsules";
@@ -45,11 +58,19 @@ export interface ProductPagination {
 }
 
 export interface ProductList {
-  products: PublicProduct[];
+  products: PublicProductListing[];
   pagination: ProductPagination;
 }
 
-export function getSellingPriceCents(product: PublicProduct): number {
+export function getSellingPriceCents(product: Pick<PublicProductCard, "priceCents" | "salePriceCents" | "priceConfirmed">): number | undefined {
+  if (
+    !product.priceConfirmed ||
+    product.priceCents === null ||
+    !Number.isSafeInteger(product.priceCents) ||
+    product.priceCents <= 0
+  ) {
+    return undefined;
+  }
   return product.salePriceCents ?? product.priceCents;
 }
 
@@ -65,6 +86,23 @@ function isStringArray(value: unknown): value is string[] {
 
 function isSafeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value);
+}
+
+function isValidPricing(value: Record<string, unknown>): boolean {
+  const priceConfirmed = value["priceConfirmed"];
+  const priceCents = value["priceCents"];
+  const salePriceCents = value["salePriceCents"];
+  if (typeof priceConfirmed !== "boolean") return false;
+  if (!priceConfirmed) {
+    return priceCents === null &&
+      (salePriceCents === undefined ||
+        (isSafeInteger(salePriceCents) && salePriceCents > 0));
+  }
+  if (!isSafeInteger(priceCents) || priceCents <= 0) return false;
+  return salePriceCents === undefined ||
+    (isSafeInteger(salePriceCents) &&
+      salePriceCents > 0 &&
+      salePriceCents < priceCents);
 }
 
 function isProductPagination(value: unknown): value is ProductPagination {
@@ -101,15 +139,10 @@ function isPublicProduct(value: unknown): value is PublicProduct {
     typeof value["name"] !== "string" ||
     typeof value["slug"] !== "string" ||
     typeof value["description"] !== "string" ||
-    !isSafeInteger(value["priceCents"]) ||
-    value["priceCents"] <= 0 ||
-    (value["salePriceCents"] !== undefined &&
-      (!isSafeInteger(value["salePriceCents"]) ||
-        value["salePriceCents"] <= 0 ||
-        value["salePriceCents"] >= value["priceCents"])) ||
+    !isValidPricing(value) ||
     (value["stockQuantity"] !== undefined &&
       (!isSafeInteger(value["stockQuantity"]) || value["stockQuantity"] < 0)) ||
-    (value["isAvailable"] !== undefined && typeof value["isAvailable"] !== "boolean") ||
+    typeof value["isAvailable"] !== "boolean" ||
     !isStringArray(value["imageReferences"]) ||
     typeof value["createdAt"] !== "string" ||
     typeof value["updatedAt"] !== "string"
@@ -124,12 +157,47 @@ function isPublicProduct(value: unknown): value is PublicProduct {
     typeof category["id"] === "string" &&
     typeof category["name"] === "string" &&
     typeof category["slug"] === "string" &&
+    (value["primaryImageReference"] === undefined ||
+      typeof value["primaryImageReference"] === "string") &&
     (value["shortDescription"] === undefined || typeof value["shortDescription"] === "string") &&
     (value["productForm"] === undefined || value["productForm"] === "capsules") &&
     (value["isMockData"] === undefined || typeof value["isMockData"] === "boolean") &&
     (value["requiresConfirmation"] === undefined ||
       (Array.isArray(value["requiresConfirmation"]) &&
         value["requiresConfirmation"].every((entry) => typeof entry === "string"))) &&
+    (packaging === undefined ||
+      (isRecord(packaging) &&
+        typeof packaging["amount"] === "number" &&
+        Number.isFinite(packaging["amount"]) &&
+        packaging["amount"] > 0 &&
+        typeof packaging["unit"] === "string"))
+  );
+}
+
+function isPublicProductListing(value: unknown): value is PublicProductListing {
+  if (
+    !isRecord(value) ||
+    typeof value["id"] !== "string" ||
+    typeof value["name"] !== "string" ||
+    typeof value["slug"] !== "string" ||
+    typeof value["shortDescription"] !== "string" ||
+    !isValidPricing(value) ||
+    (value["stockQuantity"] !== undefined &&
+      (!isSafeInteger(value["stockQuantity"]) || value["stockQuantity"] < 0)) ||
+    typeof value["isAvailable"] !== "boolean" ||
+    (value["primaryImageReference"] !== undefined &&
+      typeof value["primaryImageReference"] !== "string")
+  ) {
+    return false;
+  }
+
+  const category = value["category"];
+  const packaging = value["packaging"];
+  return (
+    isRecord(category) &&
+    typeof category["id"] === "string" &&
+    typeof category["name"] === "string" &&
+    typeof category["slug"] === "string" &&
     (packaging === undefined ||
       (isRecord(packaging) &&
         typeof packaging["amount"] === "number" &&
@@ -158,9 +226,9 @@ function parseProductList(value: unknown): ProductList {
     return invalidResponse();
   }
 
-  const products: PublicProduct[] = [];
+  const products: PublicProductListing[] = [];
   for (const product of value["products"]) {
-    if (!isPublicProduct(product)) return invalidResponse();
+    if (!isPublicProductListing(product)) return invalidResponse();
     products.push(product);
   }
 

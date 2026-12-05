@@ -20,10 +20,17 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ApiHttpError, CsrfTokenError } from "@/lib/api/client";
-import { catalogueApi, getSellingPriceCents, type PublicProduct } from "@/lib/api/catalogue";
+import {
+  catalogueApi,
+  getSellingPriceCents,
+  type PublicProduct,
+} from "@/lib/api/catalogue";
 import { cartApi, type Cart, type CartLine } from "@/lib/api/cart";
 import { authApi } from "@/lib/api/auth";
-import { getAllowedProductImageUrls } from "@/lib/image-url";
+import {
+  getPrimaryProductImageUrl,
+  getResponsiveProductImage,
+} from "@/lib/image-url";
 import { formatZarCents } from "@/lib/money";
 
 interface CartContextValue {
@@ -53,7 +60,7 @@ interface GuestCartProduct {
   id: string;
   name: string;
   slug: string;
-  priceCents: number;
+  priceCents?: number;
   stockQuantity?: number;
   isAvailable?: boolean;
 }
@@ -310,6 +317,7 @@ export function CartProvider({
             !product.name.trim() ||
             typeof product.slug !== "string" ||
             !product.slug.trim() ||
+            typeof product.priceCents !== "number" ||
             !Number.isSafeInteger(product.priceCents) ||
             product.priceCents <= 0 ||
             (product.stockQuantity !== undefined &&
@@ -631,7 +639,7 @@ function useCartLineViews(
       item.unitPriceCents === null
         ? null
         : isGuest && product
-          ? getSellingPriceCents(product)
+          ? getSellingPriceCents(product) ?? null
           : item.unitPriceCents;
     const salePriceApplies =
       product?.salePriceCents !== undefined && priceCents === product.salePriceCents;
@@ -667,7 +675,14 @@ function useCartLineViews(
       priceCents,
       ...(salePriceApplies && product ? { originalPriceCents: product.priceCents } : {}),
       subtotalCents,
-      ...(product ? { imageUrl: getAllowedProductImageUrls(product.imageReferences)[0] } : {}),
+      ...(product
+        ? {
+            imageUrl: getPrimaryProductImageUrl(
+              product.primaryImageReference,
+              product.imageReferences,
+            ),
+          }
+        : {}),
       unavailable,
       availabilityPending: Boolean(query?.isFetching),
       availabilityMessage,
@@ -691,13 +706,7 @@ function CartItemRow({
 
   return (
     <div className="cart-item">
-      {view.imageUrl ? (
-        <img className="cart-product-image" src={view.imageUrl} alt="" loading="lazy" />
-      ) : (
-        <div className="cart-product-image cart-product-image-placeholder" aria-hidden="true">
-          <ShoppingBag size={18} />
-        </div>
-      )}
+      <CartProductImage imageUrl={view.imageUrl} />
       <div className="cart-item-copy">
         <span className="cart-item-name">{label}</span>
         {view.priceCents !== null ? (
@@ -769,6 +778,42 @@ function CartItemRow({
         </Button>
       </div>
     </div>
+  );
+}
+
+function CartProductImage({ imageUrl }: { imageUrl?: string }) {
+  const [hasError, setHasError] = useState(false);
+  const [useOriginal, setUseOriginal] = useState(false);
+  const responsiveImage = imageUrl
+    ? getResponsiveProductImage(imageUrl, [64, 96, 128])
+    : undefined;
+
+  if (!imageUrl || hasError) {
+    return (
+      <div className="cart-product-image cart-product-image-placeholder" aria-hidden="true">
+        <ShoppingBag size={18} />
+      </div>
+    );
+  }
+
+  return (
+    <img
+      className="cart-product-image"
+      src={useOriginal ? imageUrl : responsiveImage?.src ?? imageUrl}
+      srcSet={useOriginal ? undefined : responsiveImage?.srcSet}
+      sizes="56px"
+      width={96}
+      height={96}
+      alt=""
+      loading="lazy"
+      onError={() => {
+        if (!useOriginal && responsiveImage) {
+          setUseOriginal(true);
+          return;
+        }
+        setHasError(true);
+      }}
+    />
   );
 }
 

@@ -16,8 +16,15 @@ import { useRef, useState } from "react";
 import { CartAddButton, CartTrigger } from "@/components/storefront/cart";
 import { Catalogue } from "@/components/storefront/catalogue";
 import { Button } from "@/components/ui/button";
-import { catalogueApi, type PublicProduct } from "@/lib/api/catalogue";
-import { getAllowedProductImageUrls } from "@/lib/image-url";
+import {
+  catalogueApi,
+  getSellingPriceCents,
+  type PublicProductListing,
+} from "@/lib/api/catalogue";
+import {
+  getPrimaryProductImageUrl,
+  getResponsiveProductImage,
+} from "@/lib/image-url";
 import { formatZarCents } from "@/lib/money";
 import { Brand, ContactActions } from "@/components/wellness";
 
@@ -65,8 +72,14 @@ function scrollToSection(id: string) {
   document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-function FeaturedProduct({ product, onSelect }: { product: PublicProduct; onSelect: (slug: string) => void }) {
-  const image = getAllowedProductImageUrls(product.imageReferences)[0];
+function FeaturedProduct({ product, onSelect }: { product: PublicProductListing; onSelect: (slug: string) => void }) {
+  const [useOriginal, setUseOriginal] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+  const image = getPrimaryProductImageUrl(product.primaryImageReference);
+  const responsiveImage = image
+    ? getResponsiveProductImage(image, [320, 480, 640], { aspectRatio: 1.14 })
+    : undefined;
+  const sellingPriceCents = getSellingPriceCents(product);
   return (
     <article className="home-product">
       <button
@@ -75,8 +88,24 @@ function FeaturedProduct({ product, onSelect }: { product: PublicProduct; onSele
         aria-label={`View details for ${product.name}`}
         onClick={() => onSelect(product.slug)}
       >
-        {image ? (
-          <img className="home-product-image" src={image} alt={`${product.name} product`} loading="lazy" />
+        {image && !imageFailed ? (
+          <img
+            className="home-product-image"
+            src={useOriginal ? image : responsiveImage?.src ?? image}
+            srcSet={useOriginal ? undefined : responsiveImage?.srcSet}
+            sizes="(max-width: 640px) 80vw, 320px"
+            width={480}
+            height={547}
+            alt={`${product.name} product`}
+            loading="lazy"
+            onError={() => {
+              if (!useOriginal && responsiveImage) {
+                setUseOriginal(true);
+                return;
+              }
+              setImageFailed(true);
+            }}
+          />
         ) : (
           <span className="home-product-image-empty" role="img" aria-label={`${product.name} image unavailable`}>
             <Leaf aria-hidden="true" />
@@ -91,15 +120,17 @@ function FeaturedProduct({ product, onSelect }: { product: PublicProduct; onSele
         </button>
         {product.shortDescription ? <p className="home-product-description">{product.shortDescription}</p> : null}
         <div className="home-product-buy">
-          <span>{formatZarCents(product.priceCents)}</span>
+          <span>{sellingPriceCents === undefined ? "Price unavailable" : formatZarCents(sellingPriceCents)}</span>
           <CartAddButton
             product={{
               id: product.id,
               name: product.name,
               slug: product.slug,
-              priceCents: product.priceCents,
+              ...(sellingPriceCents === undefined ? {} : { priceCents: sellingPriceCents }),
+              isAvailable: product.isAvailable,
             }}
             quantity={1}
+            disabled={sellingPriceCents === undefined}
           >
             Add to cart
           </CartAddButton>

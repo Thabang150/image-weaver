@@ -13,10 +13,10 @@ function CustomerLoginRoute() {
 
   function navigateTo(view: PreviewView) {
     if (view === "shop") {
-      void navigate({ to: "/preview" });
+      void navigate({ to: "/" });
       return;
     }
-    void navigate({ to: "/preview", search: { view } });
+    void navigate({ to: "/", search: { view } });
   }
 
   return (

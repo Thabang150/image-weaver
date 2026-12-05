@@ -17,10 +17,10 @@ function AdminRegisterRoute() {
       return;
     }
     if (view === "verify-email") {
-      void navigate({ to: "/preview", search: { view: "verify-email" } });
+      void navigate({ to: "/", search: { view: "verify-email" } });
       return;
     }
-    void navigate({ to: "/preview", search: { view } });
+    void navigate({ to: "/", search: { view } });
   }
 
   return (

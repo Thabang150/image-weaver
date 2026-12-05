@@ -13,7 +13,7 @@ function AdminLoginRoute() {
 
   function navigateTo(view: PreviewView) {
     if (view === "shop") {
-      void navigate({ to: "/preview" });
+      void navigate({ to: "/" });
       return;
     }
     if (view === "admin") {
@@ -28,7 +28,7 @@ function AdminLoginRoute() {
       void navigate({ to: "/admin/forgot-password" });
       return;
     }
-    void navigate({ to: "/preview", search: { view: view === "admin-login" ? "admin" : view } });
+    void navigate({ to: "/", search: { view: view === "admin-login" ? "admin" : view } });
   }
 
   return (

@@ -98,7 +98,7 @@ function AdminOrdersLayout() {
         </div>
         <nav className="admin-orders-navigation" aria-label="Administrator navigation">
           <Link to="/admin/orders" aria-current="page">Orders</Link>
-          <Link to="/preview" search={{ view: "admin" }}>Store administration</Link>
+          <Link to="/" search={{ view: "admin" }}>Store administration</Link>
           <Button type="button" variant="outline" onClick={() => void logout()}>
             Sign out
           </Button>

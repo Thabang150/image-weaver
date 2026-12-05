@@ -863,11 +863,19 @@ function PreviewHome({
     queryKey: ["preview-home-featured"],
     queryFn: () => catalogueApi.getProducts({
       page: 1,
-      limit: 4,
+      limit: 20,
       sortBy: "name",
       sortOrder: "asc",
     }),
   });
+  const featuredProducts = featured.data?.products
+    .filter((product) =>
+      product.isAvailable === true &&
+      typeof product.stockQuantity === "number" &&
+      product.stockQuantity > 0 &&
+      getSellingPriceCents(product) !== undefined
+    )
+    .slice(0, 4) ?? [];
   const [selectedGoal, setSelectedGoal] = useState("Everyday wellness");
   const goals = [
     "Calm",
@@ -996,11 +1004,11 @@ function PreviewHome({
             <p>The collection could not be loaded just now.</p>
             <button type="button" onClick={() => void featured.refetch()}>Try again</button>
           </div>
-        ) : featured.data.products.length === 0 ? (
+        ) : featuredProducts.length === 0 ? (
           <div className="preview-featured-state" role="status">Our range is being updated. Please check back soon.</div>
         ) : (
           <div className="preview-featured-grid preview-home-product-grid">
-            {featured.data.products.map((product) => {
+            {featuredProducts.map((product) => {
               const sellingPriceCents = getSellingPriceCents(product);
               return (
                 <article className="preview-featured-card" key={product.id}>

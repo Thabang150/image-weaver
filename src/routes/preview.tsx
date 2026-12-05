@@ -1,8 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
-
-import { CartProvider } from "@/components/storefront/cart";
-import { PreviewSite, type PreviewView } from "@/components/storefront/preview-site";
+import { useEffect } from "react";
+import type { PreviewView } from "@/components/storefront/preview-site";
 
 const productSlugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const previewViews: PreviewView[] = [
@@ -92,97 +90,14 @@ export const Route = createFileRoute("/preview")({
 function Preview() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
-  const view = search.view ?? "home";
-  const cartEnabled =
-    !["login", "customer-login", "register", "verify-email", "forgot-password", "reset-password",
-      "admin-login", "admin-register", "admin-forgot-password", "admin"].includes(view) &&
-    search.google === undefined;
-  const emailLinkFallbackStartedRef = useRef(false);
 
   useEffect(() => {
-    const url = new URL(window.location.href);
-    if (
-      url.pathname !== "/verify-email" ||
-      search.emailLink === 1 ||
-      emailLinkFallbackStartedRef.current
-    ) {
-      return;
-    }
-
-    emailLinkFallbackStartedRef.current = true;
-    const token = url.searchParams.get("token");
     void navigate({
-      to: "/preview",
-      search: {
-        view: "verify-email",
-        emailLink: 1,
-        ...(token === null ? {} : { token }),
-      },
+      to: "/",
+      search,
       replace: true,
     });
-  }, [navigate, search.emailLink]);
+  }, [navigate, search]);
 
-  function navigateTo(nextView: PreviewView, returnTo?: "cart" | "account" | "admin", orderId?: string) {
-    const resolvedOrderId = orderId ?? search.orderId;
-    if (nextView === "login") {
-      void navigate({ to: returnTo === "admin" ? "/admin/login" : "/account/login" });
-      return;
-    }
-    if (nextView === "admin-login") {
-      void navigate({ to: "/admin/login" });
-      return;
-    }
-    if (nextView === "admin-register") {
-      void navigate({ to: "/admin/register" });
-      return;
-    }
-    if (nextView === "admin-forgot-password") {
-      void navigate({ to: "/admin/forgot-password" });
-      return;
-    }
-    void navigate({
-      search:
-        nextView === "shop" && search.product
-          ? { view: nextView, product: search.product }
-          : nextView === "shop"
-            ? { view: "shop" as const }
-            : returnTo
-              ? { view: nextView, returnTo }
-            : nextView === "order-detail" || nextView === "tracking-detail" || nextView === "payment-return" || nextView === "payment-cancel"
-              ? { view: nextView, ...(resolvedOrderId ? { orderId: resolvedOrderId } : {}) }
-              : { view: nextView },
-    });
-  }
-
-  return (
-    <CartProvider enabled={cartEnabled} guestOnly={view === "checkout"}>
-      <PreviewSite
-        view={view}
-        product={search.product}
-        returnTo={search.returnTo}
-        verificationToken={search.token}
-        orderId={search.orderId}
-        resumeToken={search.resume}
-        googleOAuthResult={search.google}
-        isEmailLink={search.emailLink === 1}
-        onClearGoogleOAuthResult={() => {
-          void navigate({ to: "/preview", search: { view }, replace: true });
-        }}
-        onClearEmailLink={() => {
-          void navigate({
-            to: "/preview",
-            search: { view: "verify-email", emailLink: 1 },
-            replace: true,
-          });
-        }}
-        onNavigate={navigateTo}
-        onSelectProduct={(slug) => {
-          void navigate({ search: { view: "shop", product: slug } });
-        }}
-        onBackToCatalogue={() => {
-          void navigate({ search: {} });
-        }}
-      />
-    </CartProvider>
-  );
+  return null;
 }

@@ -160,7 +160,7 @@ export function WellnessHome({ onSelectProduct }: { onSelectProduct: (slug: stri
   return (
     <div className="wellness-home">
       <header className="wellness-header">
-        <a className="wellness-brand" href="/preview" aria-label="Healthy Ways SA home">
+        <a className="wellness-brand" href="/" aria-label="Healthy Ways SA home">
           <Brand className="w-[128px]" />
         </a>
         <nav className="wellness-nav wellness-nav-desktop" aria-label="Main navigation">

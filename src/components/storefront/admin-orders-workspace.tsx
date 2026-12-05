@@ -357,7 +357,7 @@ function OrderDetail({ order }: { order: AdminOrderDetail }) {
       <div className="admin-order-detail-header">
         <div>
           <nav className="admin-order-breadcrumb" aria-label="Breadcrumb">
-            <Link to="/preview" search={{ view: "admin" }}>Admin</Link>
+            <Link to="/" search={{ view: "admin" }}>Admin</Link>
             <span aria-hidden="true">/</span>
             <Link to="/admin/orders">Orders</Link>
             <span aria-hidden="true">/</span>

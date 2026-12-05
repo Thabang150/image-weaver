@@ -17,10 +17,10 @@ function AdminForgotPasswordRoute() {
       return;
     }
     if (view === "reset-password") {
-      void navigate({ to: "/preview", search: { view: "reset-password" } });
+      void navigate({ to: "/", search: { view: "reset-password" } });
       return;
     }
-    void navigate({ to: "/preview", search: { view } });
+    void navigate({ to: "/", search: { view } });
   }
 
   return (

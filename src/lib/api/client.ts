@@ -132,6 +132,16 @@ export class CsrfTokenError extends Error {
   }
 }
 
+export function shouldRetryApiQuery(failureCount: number, error: unknown): boolean {
+  if (failureCount >= 1) return false;
+  if (error instanceof DOMException && error.name === "AbortError") return false;
+  if (error instanceof Error && error.name === "AbortError") return false;
+  if (error instanceof ApiHttpError) {
+    return error.status >= 500 && error.status <= 599;
+  }
+  return false;
+}
+
 export function normalizeApiBaseUrl(baseUrl: string): string {
   const isRelative = baseUrl.startsWith("/") && !baseUrl.startsWith("//");
   let url: URL;

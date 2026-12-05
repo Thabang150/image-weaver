@@ -19,7 +19,11 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { ApiHttpError, CsrfTokenError } from "@/lib/api/client";
+import {
+  ApiHttpError,
+  CsrfTokenError,
+  shouldRetryApiQuery,
+} from "@/lib/api/client";
 import {
   catalogueApi,
   getSellingPriceCents,
@@ -257,8 +261,10 @@ export function CartProvider({
   const sessionQuery = useQuery({
     queryKey: ["session"],
     queryFn: ({ signal }) => authApi.getSession({ signal }),
-    retry: false,
     staleTime: 30_000,
+    retry: shouldRetryApiQuery,
+    refetchOnReconnect: true,
+    refetchOnWindowFocus: true,
     enabled: enabled && !isAdminAuthPage && !guestOnly,
   });
   const cartUserId = !guestOnly && sessionQuery.data?.status === "authenticated"
@@ -271,8 +277,10 @@ export function CartProvider({
     queryFn: ({ signal }) => hasAuthenticatedSession
       ? cartApi.getCart({ signal })
       : readGuestCart(),
-    retry: false,
     staleTime: 30_000,
+    retry: shouldRetryApiQuery,
+    refetchOnReconnect: true,
+    refetchOnWindowFocus: true,
     enabled: enabled && !isAdminAuthPage && (guestOnly || sessionQuery.isSuccess),
   });
   const cart = cartQuery.data;

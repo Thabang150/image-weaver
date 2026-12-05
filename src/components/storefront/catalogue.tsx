@@ -4,7 +4,11 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { CartAddButton } from "@/components/storefront/cart";
-import { ApiHttpError, ApiResponseError } from "@/lib/api/client";
+import {
+  ApiHttpError,
+  ApiResponseError,
+  shouldRetryApiQuery,
+} from "@/lib/api/client";
 import {
   catalogueApi,
   getSellingPriceCents,
@@ -393,6 +397,9 @@ function ProductListing({
     queryKey: ["catalogue", "categories"],
     queryFn: ({ signal }) => catalogueApi.getCategories({ signal }),
     staleTime: 10 * 60 * 1000,
+    retry: shouldRetryApiQuery,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
   });
   const productsQuery = useQuery({
     queryKey: ["catalogue", "products", { categoryId, page, filters }],
@@ -410,6 +417,9 @@ function ProductListing({
       }, { signal });
     },
     staleTime: 60 * 1000,
+    retry: shouldRetryApiQuery,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
     placeholderData: keepPreviousData,
   });
   const categories = categoriesQuery.data?.categories ?? [];
@@ -770,6 +780,9 @@ function ProductDetail({
     queryKey: ["catalogue", "product", slug],
     queryFn: ({ signal }) => catalogueApi.getProductBySlug(slug, { signal }),
     staleTime: 60 * 1000,
+    retry: shouldRetryApiQuery,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
   });
   const product = productQuery.data?.product;
   const sellingPriceCents = product ? getSellingPriceCents(product) : undefined;

@@ -16,6 +16,7 @@ import { useRef, useState } from "react";
 import { CartAddButton, CartTrigger } from "@/components/storefront/cart";
 import { Catalogue } from "@/components/storefront/catalogue";
 import { Button } from "@/components/ui/button";
+import { shouldRetryApiQuery } from "@/lib/api/client";
 import {
   catalogueApi,
   getSellingPriceCents,
@@ -152,6 +153,9 @@ export function WellnessHome({ onSelectProduct }: { onSelectProduct: (slug: stri
       { signal },
     ),
     staleTime: 60_000,
+    retry: shouldRetryApiQuery,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
   });
   const featuredProducts = featuredQuery.data?.products ?? [];
 

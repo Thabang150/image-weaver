@@ -22,6 +22,7 @@ import {
   ApiHttpError,
   ApiResponseError,
   CsrfTokenError,
+  shouldRetryApiQuery,
   buildApiUrl,
   getBackendBaseUrl,
 } from "@/lib/api/client";
@@ -369,8 +370,10 @@ export function PreviewSite({
   const sessionQuery = useQuery({
     queryKey: ["session"],
     queryFn: ({ signal }) => authApi.getSession({ signal }),
-    retry: false,
     staleTime: 30_000,
+    retry: shouldRetryApiQuery,
+    refetchOnReconnect: true,
+    refetchOnWindowFocus: true,
     enabled:
       view !== "checkout" &&
       !["admin-login", "admin-register", "admin-forgot-password"].includes(view),
@@ -869,6 +872,9 @@ function PreviewHome({
       sortOrder: "asc",
     }, { signal }),
     staleTime: 60 * 1000,
+    retry: shouldRetryApiQuery,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
   });
   const featuredProducts = featured.data?.products
     .filter((product) =>

@@ -1,4 +1,8 @@
-import { ApiResponseError, createConfiguredApiClient, type createApiClient } from "./client";
+import {
+  ApiResponseError,
+  createConfiguredApiClient,
+  type createApiClient,
+} from "./client";
 
 export interface PublicCategory {
   id: string;

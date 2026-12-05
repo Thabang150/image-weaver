@@ -75,6 +75,7 @@ export function getSellingPriceCents(product: Pick<PublicProductCard, "priceCent
 }
 
 export type CatalogueApiClient = Pick<ReturnType<typeof createApiClient>, "request">;
+export type CatalogueReadOptions = { signal?: AbortSignal };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -244,20 +245,26 @@ function parseProduct(value: unknown): { product: PublicProduct } {
 
 export function createCatalogueApi(client: CatalogueApiClient) {
   return {
-    async getCategories() {
-      return parseCategories(await client.request<unknown>("/categories"));
+    async getCategories(options: CatalogueReadOptions = {}) {
+      return parseCategories(await client.request<unknown>("/categories", {
+        signal: options.signal,
+        retryNotModified: true,
+      }));
     },
 
-    async getProducts(options: {
-      page: number;
-      limit?: number;
-      q?: string;
-      categoryId?: string;
-      minPriceCents?: number;
-      maxPriceCents?: number;
-      sortBy?: "createdAt" | "name" | "priceCents";
-      sortOrder?: "asc" | "desc";
-    }) {
+    async getProducts(
+      options: {
+        page: number;
+        limit?: number;
+        q?: string;
+        categoryId?: string;
+        minPriceCents?: number;
+        maxPriceCents?: number;
+        sortBy?: "createdAt" | "name" | "priceCents";
+        sortOrder?: "asc" | "desc";
+      },
+      readOptions: CatalogueReadOptions = {},
+    ) {
       const query = new URLSearchParams({
         page: String(options.page),
         limit: String(options.limit ?? 20),
@@ -273,11 +280,20 @@ export function createCatalogueApi(client: CatalogueApiClient) {
         query.set("maxPriceCents", String(options.maxPriceCents));
       }
 
-      return parseProductList(await client.request<unknown>(`/products?${query.toString()}`));
+      return parseProductList(await client.request<unknown>(`/products?${query.toString()}`, {
+        signal: readOptions.signal,
+        retryNotModified: true,
+      }));
     },
 
-    async getProductBySlug(slug: string) {
-      return parseProduct(await client.request<unknown>(`/products/${encodeURIComponent(slug)}`));
+    async getProductBySlug(slug: string, readOptions: CatalogueReadOptions = {}) {
+      return parseProduct(await client.request<unknown>(
+        `/products/${encodeURIComponent(slug)}`,
+        {
+          signal: readOptions.signal,
+          retryNotModified: true,
+        },
+      ));
     },
   };
 }
@@ -287,8 +303,12 @@ function getCatalogueApi() {
 }
 
 export const catalogueApi = {
-  getCategories: () => getCatalogueApi().getCategories(),
-  getProducts: (options: Parameters<ReturnType<typeof createCatalogueApi>["getProducts"]>[0]) =>
-    getCatalogueApi().getProducts(options),
-  getProductBySlug: (slug: string) => getCatalogueApi().getProductBySlug(slug),
+  getCategories: (readOptions?: CatalogueReadOptions) =>
+    getCatalogueApi().getCategories(readOptions),
+  getProducts: (
+    options: Parameters<ReturnType<typeof createCatalogueApi>["getProducts"]>[0],
+    readOptions?: CatalogueReadOptions,
+  ) => getCatalogueApi().getProducts(options, readOptions),
+  getProductBySlug: (slug: string, readOptions?: CatalogueReadOptions) =>
+    getCatalogueApi().getProductBySlug(slug, readOptions),
 };

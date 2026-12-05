@@ -480,6 +480,12 @@ export function createApiClient(options: ApiClientOptions) {
         );
       }
     }
+    if (response.status === 304) {
+      throw new ApiResponseError(
+        response.status,
+        "Backend returned 304 without a usable cached representation.",
+      );
+    }
     if (endpoint === "/auth/admin/register") {
       console.info("[admin-registration] Registration response received.", response.status);
     }

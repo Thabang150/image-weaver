@@ -391,11 +391,12 @@ function ProductListing({
 }: ProductListingProps) {
   const categoriesQuery = useQuery({
     queryKey: ["catalogue", "categories"],
-    queryFn: () => catalogueApi.getCategories(),
+    queryFn: ({ signal }) => catalogueApi.getCategories({ signal }),
+    staleTime: 10 * 60 * 1000,
   });
   const productsQuery = useQuery({
     queryKey: ["catalogue", "products", { categoryId, page, filters }],
-    queryFn: () => {
+    queryFn: ({ signal }) => {
       const minPriceCents = filters.minPrice ? parseZarInput(filters.minPrice) : undefined;
       const maxPriceCents = filters.maxPrice ? parseZarInput(filters.maxPrice) : undefined;
       return catalogueApi.getProducts({
@@ -406,8 +407,9 @@ function ProductListing({
         ...(filters.q.trim() ? { q: filters.q.trim() } : {}),
         ...(minPriceCents !== undefined ? { minPriceCents } : {}),
         ...(maxPriceCents !== undefined ? { maxPriceCents } : {}),
-      });
+      }, { signal });
     },
+    staleTime: 60 * 1000,
     placeholderData: keepPreviousData,
   });
   const categories = categoriesQuery.data?.categories ?? [];
@@ -766,7 +768,8 @@ function ProductDetail({
 }: Pick<CatalogueProps, "onBackToCatalogue"> & { slug: string }) {
   const productQuery = useQuery({
     queryKey: ["catalogue", "product", slug],
-    queryFn: () => catalogueApi.getProductBySlug(slug),
+    queryFn: ({ signal }) => catalogueApi.getProductBySlug(slug, { signal }),
+    staleTime: 60 * 1000,
   });
   const product = productQuery.data?.product;
   const sellingPriceCents = product ? getSellingPriceCents(product) : undefined;

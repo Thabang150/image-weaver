@@ -368,8 +368,9 @@ export function PreviewSite({
   const activeOrderId = orderId;
   const sessionQuery = useQuery({
     queryKey: ["session"],
-    queryFn: () => authApi.getSession(),
+    queryFn: ({ signal }) => authApi.getSession({ signal }),
     retry: false,
+    staleTime: 30_000,
     enabled:
       view !== "checkout" &&
       !["admin-login", "admin-register", "admin-forgot-password"].includes(view),
@@ -861,12 +862,13 @@ function PreviewHome({
   }, []);
   const featured = useQuery({
     queryKey: ["preview-home-featured"],
-    queryFn: () => catalogueApi.getProducts({
+    queryFn: ({ signal }) => catalogueApi.getProducts({
       page: 1,
       limit: 20,
       sortBy: "name",
       sortOrder: "asc",
-    }),
+    }, { signal }),
+    staleTime: 60 * 1000,
   });
   const featuredProducts = featured.data?.products
     .filter((product) =>

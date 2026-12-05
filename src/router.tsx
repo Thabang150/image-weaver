@@ -4,7 +4,18 @@ import { routeTree } from "./routeTree.gen";
 import { emailVerificationRewrite } from "./lib/routing/email-verification-rewrite";
 
 export const getRouter = () => {
-  const queryClient = new QueryClient();
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        retry: false,
+        refetchOnWindowFocus: false,
+        refetchOnReconnect: false,
+      },
+      mutations: {
+        retry: false,
+      },
+    },
+  });
 
   const router = createRouter({
     routeTree,

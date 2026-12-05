@@ -3,6 +3,7 @@ import {
   ApiResponseError,
   createConfiguredApiClient,
   type createApiClient,
+  type ApiRequestOptions,
 } from "./client";
 
 export interface PublicAddress {
@@ -149,9 +150,11 @@ function parseRegistrationResult(
 
 export function createAuthApi(client: AuthApiClient) {
   return {
-    async getSession(): Promise<SessionState> {
+    async getSession(options: Pick<ApiRequestOptions, "signal"> = {}): Promise<SessionState> {
       try {
-        const response = await client.request<unknown>("/auth/me");
+        const response = await client.request<unknown>("/auth/me", {
+          signal: options.signal,
+        });
         if (!isRecord(response) || !isPublicUser(response["user"])) return invalidAuthResponse();
         return { status: "authenticated", user: response["user"] };
       } catch (error) {
@@ -461,7 +464,8 @@ function getConfiguredAuthApi() {
 }
 
 export const authApi = {
-  getSession: () => getConfiguredAuthApi().getSession(),
+  getSession: (options?: Pick<ApiRequestOptions, "signal">) =>
+    getConfiguredAuthApi().getSession(options),
   login: (credentials: { email: string; password: string }) =>
     getConfiguredAuthApi().login(credentials),
   register: (input: Parameters<ReturnType<typeof createAuthApi>["register"]>[0]) =>

@@ -147,7 +147,10 @@ export function WellnessHome({ onSelectProduct }: { onSelectProduct: (slug: stri
   const searchRef = useRef<HTMLInputElement>(null);
   const featuredQuery = useQuery({
     queryKey: ["catalogue", "homepage-featured"],
-    queryFn: () => catalogueApi.getProducts({ page: 1, limit: 4, sortBy: "name", sortOrder: "asc" }),
+    queryFn: ({ signal }) => catalogueApi.getProducts(
+      { page: 1, limit: 4, sortBy: "name", sortOrder: "asc" },
+      { signal },
+    ),
     staleTime: 60_000,
   });
   const featuredProducts = featuredQuery.data?.products ?? [];

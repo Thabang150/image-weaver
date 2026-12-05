@@ -358,6 +358,10 @@ function ProductManagement() {
       await queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "inventory"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "analytics"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogue", "products"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogue", "product"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogue", "products"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogue", "product"] });
     },
   });
   const updateMutation = useMutation({
@@ -369,6 +373,8 @@ function ProductManagement() {
       await queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "inventory"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "analytics"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogue", "products"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogue", "product"] });
     },
   });
   const statusMutation = useMutation({
@@ -379,6 +385,8 @@ function ProductManagement() {
       await queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "inventory"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "analytics"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogue", "products"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogue", "product"] });
     },
   });
 
@@ -1463,6 +1471,8 @@ function CategoryManagement() {
       setMessage(`Category “${category.name}” created.`);
       await queryClient.invalidateQueries({ queryKey: ["admin", "categories"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogue", "categories"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogue", "products"] });
     },
   });
   const updateMutation = useMutation({
@@ -1473,6 +1483,8 @@ function CategoryManagement() {
       await queryClient.invalidateQueries({ queryKey: ["admin", "categories"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "products"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "analytics"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogue", "categories"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogue", "products"] });
     },
   });
   return (
@@ -1747,6 +1759,8 @@ function InventoryManagement() {
       await queryClient.invalidateQueries({ queryKey: ["admin", "adjustments"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "analytics", "inventory"] });
       await queryClient.invalidateQueries({ queryKey: ["admin", "analytics", "overview"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogue", "products"] });
+      await queryClient.invalidateQueries({ queryKey: ["catalogue", "product"] });
     },
     onError: (error) => setAdjustmentError(error),
     onSettled: () => {

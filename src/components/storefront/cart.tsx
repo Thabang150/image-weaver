@@ -256,8 +256,9 @@ export function CartProvider({
 
   const sessionQuery = useQuery({
     queryKey: ["session"],
-    queryFn: () => authApi.getSession(),
+    queryFn: ({ signal }) => authApi.getSession({ signal }),
     retry: false,
+    staleTime: 30_000,
     enabled: enabled && !isAdminAuthPage && !guestOnly,
   });
   const cartUserId = !guestOnly && sessionQuery.data?.status === "authenticated"
@@ -267,7 +268,9 @@ export function CartProvider({
 
   const cartQuery = useQuery({
     queryKey: ["cart", cartUserId],
-    queryFn: () => hasAuthenticatedSession ? cartApi.getCart() : readGuestCart(),
+    queryFn: ({ signal }) => hasAuthenticatedSession
+      ? cartApi.getCart({ signal })
+      : readGuestCart(),
     retry: false,
     staleTime: 30_000,
     enabled: enabled && !isAdminAuthPage && (guestOnly || sessionQuery.isSuccess),
@@ -621,9 +624,9 @@ function useCartLineViews(
   const productQueries = useQueries({
     queries: items.map((item) => ({
       queryKey: ["catalogue", "product", item.product?.slug ?? ""],
-      queryFn: () => {
+      queryFn: ({ signal }) => {
         if (!item.product?.slug) throw new Error("This cart item has no product reference.");
-        return catalogueApi.getProductBySlug(item.product.slug);
+        return catalogueApi.getProductBySlug(item.product.slug, { signal });
       },
       enabled: enabled && Boolean(item.product?.slug),
       staleTime: 0,

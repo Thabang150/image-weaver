@@ -29,7 +29,7 @@ export interface Cart {
 }
 
 export type CartApiClient = Pick<ReturnType<typeof createApiClient>, "request">;
-type CartReadOptions = Pick<ApiRequestOptions, "headers">;
+type CartReadOptions = Pick<ApiRequestOptions, "headers" | "signal">;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

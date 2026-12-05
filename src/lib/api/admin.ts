@@ -101,17 +101,18 @@ export interface AdminOrderSummary {
   isGuest?: boolean;
   customerName?: string;
   customerPhone?: string;
-  customerEmail: string;
+  customerEmail?: string;
   subtotalCents?: number;
   deliveryAddress?: {
-    recipientName: string;
-    phoneNumber: string;
-    addressLine1: string;
+    recipientName?: string;
+    phoneNumber?: string;
+    addressLine1?: string;
     addressLine2?: string;
     localArea?: string;
-    city: string;
-    province: string;
-    postalCode: string;
+    city?: string;
+    province?: string;
+    postalCode?: string;
+    country?: string;
     deliveryInstructions?: string;
   };
   items?: AdminOrderItem[];
@@ -152,6 +153,19 @@ export interface AdminOrderSummary {
   totalCents: number;
   currency: "ZAR";
   createdAt: string;
+  archivedAt?: string;
+  archivedBy?: string;
+  cancellation?: {
+    reason: string;
+    cancelledBy?: string;
+    cancelledAt: string;
+    wasPaid?: boolean;
+  };
+  archiveHistory?: Array<{
+    action: "archived" | "restored";
+    administratorId: string;
+    occurredAt: string;
+  }>;
   shipmentBooking: null | {
     status: string;
     attempts: number;
@@ -183,6 +197,7 @@ export interface AdminOrderMetrics {
 
 export interface AdminOrderFilters {
   q?: string;
+  archiveStatus?: "active" | "archived" | "all";
   paymentStatus?: string;
   fulfillmentStatus?: string;
   dateFrom?: string;
@@ -235,6 +250,47 @@ function isSafeInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value);
 }
 
+function parseAdminCancellation(
+  value: unknown,
+): AdminOrderSummary["cancellation"] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (
+    !isRecord(value) ||
+    typeof value["reason"] !== "string" ||
+    typeof value["cancelledAt"] !== "string" ||
+    (value["cancelledBy"] !== undefined && typeof value["cancelledBy"] !== "string") ||
+    (value["wasPaid"] !== undefined && typeof value["wasPaid"] !== "boolean")
+  )
+    return invalidAdminResponse();
+  return {
+    reason: value["reason"],
+    cancelledAt: value["cancelledAt"],
+    ...(typeof value["cancelledBy"] === "string" ? { cancelledBy: value["cancelledBy"] } : {}),
+    ...(typeof value["wasPaid"] === "boolean" ? { wasPaid: value["wasPaid"] } : {}),
+  };
+}
+
+function parseAdminArchiveHistory(
+  value: unknown,
+): NonNullable<AdminOrderSummary["archiveHistory"]> {
+  if (value === undefined || value === null) return [];
+  if (!Array.isArray(value)) return invalidAdminResponse();
+  return value.map((event) => {
+    if (
+      !isRecord(event) ||
+      (event["action"] !== "archived" && event["action"] !== "restored") ||
+      typeof event["administratorId"] !== "string" ||
+      typeof event["occurredAt"] !== "string"
+    )
+      return invalidAdminResponse();
+    return {
+      action: event["action"],
+      administratorId: event["administratorId"],
+      occurredAt: event["occurredAt"],
+    };
+  });
+}
+
 function parseAdminOrderItems(value: unknown): AdminOrderItem[] {
   if (!Array.isArray(value)) return invalidAdminResponse();
   return value.map((item): AdminOrderItem => {
@@ -269,12 +325,57 @@ function parseAdminOrderItems(value: unknown): AdminOrderItem[] {
   });
 }
 
+function parseAdminDeliveryAddress(
+  value: unknown,
+): AdminOrderSummary["deliveryAddress"] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!isRecord(value)) return invalidAdminResponse();
+  const fields = [
+    "recipientName",
+    "phoneNumber",
+    "addressLine1",
+    "addressLine2",
+    "localArea",
+    "city",
+    "province",
+    "postalCode",
+    "country",
+    "deliveryInstructions",
+  ] as const;
+  if (
+    fields.some(
+      (field) =>
+        value[field] !== undefined &&
+        value[field] !== null &&
+        typeof value[field] !== "string",
+    )
+  )
+    return invalidAdminResponse();
+  return {
+    ...(typeof value["recipientName"] === "string"
+      ? { recipientName: value["recipientName"] }
+      : {}),
+    ...(typeof value["phoneNumber"] === "string" ? { phoneNumber: value["phoneNumber"] } : {}),
+    ...(typeof value["addressLine1"] === "string"
+      ? { addressLine1: value["addressLine1"] }
+      : {}),
+    ...(typeof value["addressLine2"] === "string" ? { addressLine2: value["addressLine2"] } : {}),
+    ...(typeof value["localArea"] === "string" ? { localArea: value["localArea"] } : {}),
+    ...(typeof value["city"] === "string" ? { city: value["city"] } : {}),
+    ...(typeof value["province"] === "string" ? { province: value["province"] } : {}),
+    ...(typeof value["postalCode"] === "string" ? { postalCode: value["postalCode"] } : {}),
+    ...(typeof value["country"] === "string" ? { country: value["country"] } : {}),
+    ...(typeof value["deliveryInstructions"] === "string"
+      ? { deliveryInstructions: value["deliveryInstructions"] }
+      : {}),
+  };
+}
+
 function parseAdminOrderDetail(value: unknown): AdminOrderDetail {
   if (
     !isRecord(value) ||
     typeof value["id"] !== "string" ||
     typeof value["orderNumber"] !== "string" ||
-    typeof value["customerEmail"] !== "string" ||
     typeof value["status"] !== "string" ||
     typeof value["fulfillmentStatus"] !== "string" ||
     !isSafeInteger(value["totalCents"]) ||
@@ -389,35 +490,7 @@ function parseAdminOrderDetail(value: unknown): AdminOrderDetail {
         : {}),
     };
   }
-  const address = value["deliveryAddress"];
-  let deliveryAddress: AdminOrderSummary["deliveryAddress"];
-  if (address !== undefined && address !== null) {
-    if (
-      !isRecord(address) ||
-      typeof address["recipientName"] !== "string" ||
-      typeof address["phoneNumber"] !== "string" ||
-      typeof address["addressLine1"] !== "string" ||
-      typeof address["city"] !== "string" ||
-      typeof address["province"] !== "string" ||
-      typeof address["postalCode"] !== "string"
-    )
-      return invalidAdminResponse();
-    deliveryAddress = {
-      recipientName: address["recipientName"],
-      phoneNumber: address["phoneNumber"],
-      addressLine1: address["addressLine1"],
-      ...(typeof address["addressLine2"] === "string"
-        ? { addressLine2: address["addressLine2"] }
-        : {}),
-      ...(typeof address["localArea"] === "string" ? { localArea: address["localArea"] } : {}),
-      city: address["city"],
-      province: address["province"],
-      postalCode: address["postalCode"],
-      ...(typeof address["deliveryInstructions"] === "string"
-        ? { deliveryInstructions: address["deliveryInstructions"] }
-        : {}),
-    };
-  }
+  const deliveryAddress = parseAdminDeliveryAddress(value["deliveryAddress"]);
   let pickupPoint: AdminOrderSummary["pickupPoint"];
   if (value["pickupPoint"] !== undefined && value["pickupPoint"] !== null) {
     const raw = value["pickupPoint"];
@@ -476,6 +549,8 @@ function parseAdminOrderDetail(value: unknown): AdminOrderDetail {
       ...(typeof booking["bookedAt"] === "string" ? { bookedAt: booking["bookedAt"] } : {}),
     };
   }
+  const cancellation = parseAdminCancellation(value["cancellation"]);
+  const archiveHistory = parseAdminArchiveHistory(value["archiveHistory"]);
 
   return {
     id: value["id"],
@@ -483,7 +558,9 @@ function parseAdminOrderDetail(value: unknown): AdminOrderDetail {
     ...(typeof value["isGuest"] === "boolean" ? { isGuest: value["isGuest"] } : {}),
     ...(typeof value["customerName"] === "string" ? { customerName: value["customerName"] } : {}),
     ...(typeof value["customerPhone"] === "string" ? { customerPhone: value["customerPhone"] } : {}),
-    customerEmail: value["customerEmail"],
+    ...(typeof value["customerEmail"] === "string"
+      ? { customerEmail: value["customerEmail"] }
+      : {}),
     ...(isSafeInteger(value["subtotalCents"]) ? { subtotalCents: value["subtotalCents"] } : {}),
     ...(deliveryAddress === undefined ? {} : { deliveryAddress }),
     items: parseAdminOrderItems(value["items"]),
@@ -509,6 +586,10 @@ function parseAdminOrderDetail(value: unknown): AdminOrderDetail {
     currency: "ZAR",
     createdAt: value["createdAt"],
     shipmentBooking,
+    ...(typeof value["archivedAt"] === "string" ? { archivedAt: value["archivedAt"] } : {}),
+    ...(typeof value["archivedBy"] === "string" ? { archivedBy: value["archivedBy"] } : {}),
+    ...(cancellation === undefined ? {} : { cancellation }),
+    archiveHistory,
     paymentAttempts,
     dispatchEmailHistory,
   };
@@ -958,6 +1039,7 @@ export function createAdminApi(client: AdminApiClient) {
         `/admin/orders${buildQuery({
           page,
           limit,
+          archiveStatus: filters.archiveStatus,
           q: filters.q,
           paymentStatus: filters.paymentStatus,
           fulfillmentStatus: filters.fulfillmentStatus,
@@ -1005,7 +1087,6 @@ export function createAdminApi(client: AdminApiClient) {
           !isRecord(order) ||
           typeof order["id"] !== "string" ||
           typeof order["orderNumber"] !== "string" ||
-          typeof order["customerEmail"] !== "string" ||
           typeof order["status"] !== "string" ||
           typeof order["fulfillmentStatus"] !== "string" ||
           !isSafeInteger(order["totalCents"]) ||
@@ -1147,16 +1228,20 @@ export function createAdminApi(client: AdminApiClient) {
               : {}),
           };
         }
+        const cancellation = parseAdminCancellation(order["cancellation"]);
+        const deliveryAddress = parseAdminDeliveryAddress(order["deliveryAddress"]);
         return {
           id: order["id"],
           orderNumber: order["orderNumber"],
           ...(typeof order["isGuest"] === "boolean" ? { isGuest: order["isGuest"] } : {}),
           ...(typeof order["customerName"] === "string" ? { customerName: order["customerName"] } : {}),
           ...(typeof order["customerPhone"] === "string" ? { customerPhone: order["customerPhone"] } : {}),
-          customerEmail: order["customerEmail"],
+          ...(typeof order["customerEmail"] === "string"
+            ? { customerEmail: order["customerEmail"] }
+            : {}),
           ...(isSafeInteger(order["subtotalCents"]) ? { subtotalCents: order["subtotalCents"] } : {}),
           items: parseAdminOrderItems(order["items"]),
-          ...(isRecord(order["deliveryAddress"]) ? { deliveryAddress: order["deliveryAddress"] as AdminOrderSummary["deliveryAddress"] } : {}),
+          ...(deliveryAddress === undefined ? {} : { deliveryAddress }),
           ...(isRecord(order["shippingQuote"]) && isSafeInteger(order["shippingQuote"]["chargeCents"])
             ? { shippingQuote: { chargeCents: order["shippingQuote"]["chargeCents"] } }
             : {}),
@@ -1177,6 +1262,9 @@ export function createAdminApi(client: AdminApiClient) {
           currency: "ZAR",
           createdAt: order["createdAt"],
           shipmentBooking,
+          ...(typeof order["archivedAt"] === "string" ? { archivedAt: order["archivedAt"] } : {}),
+          ...(typeof order["archivedBy"] === "string" ? { archivedBy: order["archivedBy"] } : {}),
+          ...(cancellation === undefined ? {} : { cancellation }),
         };
       });
       return {
@@ -1194,6 +1282,30 @@ export function createAdminApi(client: AdminApiClient) {
       return parseAdminOrderDetail(
         await client.request<unknown>(`/admin/orders/${encodeURIComponent(orderId)}`),
       );
+    },
+    async cancelOrder(orderId: string, reason: string): Promise<void> {
+      const response = await client.request<unknown>(
+        `/admin/orders/${encodeURIComponent(orderId)}/cancel`,
+        { method: "POST", json: { reason } },
+      );
+      if (!isRecord(response) || !isRecord(response["order"]) || typeof response["replayed"] !== "boolean")
+        return invalidAdminResponse();
+    },
+    async archiveOrder(orderId: string): Promise<void> {
+      const response = await client.request<unknown>(
+        `/admin/orders/${encodeURIComponent(orderId)}/archive`,
+        { method: "POST", json: {} },
+      );
+      if (!isRecord(response) || !isRecord(response["order"]) || typeof response["replayed"] !== "boolean")
+        return invalidAdminResponse();
+    },
+    async restoreOrder(orderId: string): Promise<void> {
+      const response = await client.request<unknown>(
+        `/admin/orders/${encodeURIComponent(orderId)}/restore`,
+        { method: "POST", json: {} },
+      );
+      if (!isRecord(response) || !isRecord(response["order"]) || typeof response["replayed"] !== "boolean")
+        return invalidAdminResponse();
     },
     async saveManualShipment(
       orderId: string,
@@ -1371,6 +1483,10 @@ export const adminApi = {
   getOrders: (...options: Parameters<ReturnType<typeof createAdminApi>["getOrders"]>) =>
     getConfiguredAdminApi().getOrders(...options),
   getOrder: (orderId: string) => getConfiguredAdminApi().getOrder(orderId),
+  cancelOrder: (orderId: string, reason: string) =>
+    getConfiguredAdminApi().cancelOrder(orderId, reason),
+  archiveOrder: (orderId: string) => getConfiguredAdminApi().archiveOrder(orderId),
+  restoreOrder: (orderId: string) => getConfiguredAdminApi().restoreOrder(orderId),
   saveManualShipment: (
     orderId: string,
     input: Parameters<ReturnType<typeof createAdminApi>["saveManualShipment"]>[1],

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ const pageSize = 20;
 
 type FilterForm = {
   q: string;
+  archiveStatus: "active" | "archived";
   paymentStatus: string;
   fulfillmentStatus: string;
   dateFrom: string;
@@ -31,6 +33,7 @@ type ShipmentDraft = {
 
 const emptyFilters: FilterForm = {
   q: "",
+  archiveStatus: "active",
   paymentStatus: "",
   fulfillmentStatus: "",
   dateFrom: "",
@@ -107,6 +110,31 @@ function humanize(value: string): string {
   return value.replace(/[_-]+/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function paymentStatusLabel(value: string): string {
+  const labels: Record<string, string> = {
+    pending_payment: "Awaiting payment",
+    payment_reconciliation: "Payment review",
+    paid: "Paid",
+    refunded: "Refunded",
+    cancelled: "Cancelled",
+  };
+  return labels[value] ?? humanize(value);
+}
+
+function fulfillmentStatusLabel(value: string): string {
+  const labels: Record<string, string> = {
+    awaiting_payment: "Awaiting payment",
+    processing: "Processing",
+    ready_for_dispatch: "Ready to dispatch",
+    shipped: "Dispatched",
+    delivered: "Delivered",
+    ready_for_collection: "Ready for collection",
+    collected: "Collected",
+    cancelled: "Cancelled",
+  };
+  return labels[value] ?? humanize(value);
+}
+
 function needsFulfilment(order: AdminOrderSummary): boolean {
   return (
     order.status === "paid" &&
@@ -126,6 +154,7 @@ function safeOrderError(error: unknown, action: string): string {
       return error.isCsrfFailure
         ? "The request could not be verified. Refresh the page and try again."
         : "The backend denied this administrator action.";
+    if (error.status === 404) return `${action} failed because the order was not found.`;
     if ([400, 409, 422].includes(error.status)) return error.message;
     if (error.status === 502) return "The email provider did not accept the dispatch notification.";
     if (error.status >= 500) return `${action} failed because the backend is unavailable.`;
@@ -137,24 +166,10 @@ function safeOrderError(error: unknown, action: string): string {
   return `${action} could not be completed. Check your connection and try again.`;
 }
 
-function SummaryCard({ label, value }: { label: string; value: number | undefined }) {
-  return (
-    <article className="admin-order-metric">
-      <span>{label}</span>
-      <strong>{value === undefined ? "—" : value.toLocaleString("en-ZA")}</strong>
-    </article>
-  );
-}
-
-function OrderDetail({
-  order,
-  onClose,
-}: {
-  order: AdminOrderDetail;
-  onClose: () => void;
-}) {
+function OrderDetail({ order }: { order: AdminOrderDetail }) {
   const queryClient = useQueryClient();
   const [shipment, setShipment] = useState<ShipmentDraft>(emptyShipment);
+  const [cancellationReason, setCancellationReason] = useState("");
   const [notice, setNotice] = useState<string | null>(null);
   const [waybillUrl, setWaybillUrl] = useState<string | null>(null);
 
@@ -209,6 +224,30 @@ function OrderDetail({
       adminApi.updateOrderFulfillment(order.id, fulfillmentStatus),
     onSuccess: () => {
       setNotice("Fulfilment status updated.");
+      refreshOrderData();
+    },
+  });
+
+  const cancelOrderMutation = useMutation({
+    mutationFn: (reason: string) => adminApi.cancelOrder(order.id, reason),
+    onSuccess: () => {
+      setNotice("Order cancelled. Payment history is retained; no refund was issued.");
+      refreshOrderData();
+    },
+  });
+
+  const archiveOrderMutation = useMutation({
+    mutationFn: () => adminApi.archiveOrder(order.id),
+    onSuccess: () => {
+      setNotice("Order archived. Its history remains available in the Archived orders view.");
+      refreshOrderData();
+    },
+  });
+
+  const restoreOrderMutation = useMutation({
+    mutationFn: () => adminApi.restoreOrder(order.id),
+    onSuccess: () => {
+      setNotice("Order restored to the active Orders view.");
       refreshOrderData();
     },
   });
@@ -287,11 +326,27 @@ function OrderDetail({
   const deliveryCents =
     order.fulfillmentMethod === "delivery" ? order.shippingQuote?.chargeCents : 0;
   const phoneNumber = order.customerPhone ?? order.deliveryAddress?.phoneNumber;
+  const hadPaidPayment =
+    order.cancellation?.wasPaid ??
+    order.paymentAttempts.some((attempt) => attempt.status === "complete");
+  const bookingStatus = order.shipmentBooking?.status;
+  const hasUnresolvedShipment =
+    order.shipmentTracking !== undefined ||
+    (bookingStatus !== undefined && !["failed", "cancelled"].includes(bookingStatus));
+  const canCancel =
+    order.status === "pending_payment" ||
+    (order.status === "paid" &&
+      !["shipped", "delivered", "collected", "cancelled"].includes(order.fulfillmentStatus) &&
+      !hasUnresolvedShipment &&
+      order.dispatchEmailStatus !== "sending");
 
   const detailError = [
     saveShipmentMutation.error,
     sendEmailMutation.error,
     fulfilmentMutation.error,
+    cancelOrderMutation.error,
+    archiveOrderMutation.error,
+    restoreOrderMutation.error,
     retryBookingMutation.error,
     cancelBookingMutation.error,
     waybillMutation.error,
@@ -301,15 +356,62 @@ function OrderDetail({
     <section className="admin-order-detail" aria-labelledby="admin-order-detail-title">
       <div className="admin-order-detail-header">
         <div>
+          <nav className="admin-order-breadcrumb" aria-label="Breadcrumb">
+            <Link to="/preview" search={{ view: "admin" }}>Admin</Link>
+            <span aria-hidden="true">/</span>
+            <Link to="/admin/orders">Orders</Link>
+            <span aria-hidden="true">/</span>
+            <span>{order.orderNumber}</span>
+          </nav>
           <p className="admin-order-eyebrow">Order details</p>
           <h3 id="admin-order-detail-title">{order.orderNumber}</h3>
           <p className="admin-muted">Placed {formatDate(order.createdAt)}</p>
+          <div className="admin-order-status-row">
+            <span>{paymentStatusLabel(order.status)}</span>
+            <span>{fulfillmentStatusLabel(order.fulfillmentStatus)}</span>
+            {order.isGuest ? <span>Guest checkout</span> : null}
+            {order.archivedAt ? <span>Archived</span> : null}
+          </div>
         </div>
-        <Button type="button" variant="outline" onClick={onClose}>
-          Close details
-        </Button>
+        <div className="admin-order-header-actions">
+          {!order.archivedAt ? (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={archiveOrderMutation.isPending}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `Archive ${order.orderNumber}? The complete order and its payment and shipment history will be retained.`,
+                  )
+                )
+                  archiveOrderMutation.mutate();
+              }}
+            >
+              Archive order
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={restoreOrderMutation.isPending}
+              onClick={() => restoreOrderMutation.mutate()}
+            >
+              Restore order
+            </Button>
+          )}
+          <Link className="admin-order-back-link" to="/admin/orders">
+            Back to orders
+          </Link>
+        </div>
       </div>
 
+      {order.archivedAt ? (
+        <p className="admin-order-warning">
+          This order is archived and hidden from the active list. Payment and fulfilment states
+          remain unchanged.
+        </p>
+      ) : null}
       {detailError ? (
         <p className="admin-order-feedback" role="alert">
           {safeOrderError(detailError, "Order action")}
@@ -332,7 +434,11 @@ function OrderDetail({
             <div>
               <dt>Email</dt>
               <dd>
-                <a href={`mailto:${order.customerEmail}`}>{order.customerEmail}</a>
+                {order.customerEmail ? (
+                  <a href={`mailto:${order.customerEmail}`}>{order.customerEmail}</a>
+                ) : (
+                  "Not recorded"
+                )}
               </dd>
             </div>
             <div>
@@ -345,11 +451,11 @@ function OrderDetail({
             </div>
             <div>
               <dt>Payment status</dt>
-              <dd>{humanize(order.status)}</dd>
+              <dd>{paymentStatusLabel(order.status)}</dd>
             </div>
             <div>
               <dt>Fulfilment status</dt>
-              <dd>{humanize(order.fulfillmentStatus)}</dd>
+              <dd>{fulfillmentStatusLabel(order.fulfillmentStatus)}</dd>
             </div>
             <div>
               <dt>Method</dt>
@@ -360,12 +466,15 @@ function OrderDetail({
                 <dt>Delivery address</dt>
                 <dd>
                   {[
+                    order.deliveryAddress.recipientName,
+                    order.deliveryAddress.phoneNumber,
                     order.deliveryAddress.addressLine1,
                     order.deliveryAddress.addressLine2,
                     order.deliveryAddress.localArea,
                     order.deliveryAddress.city,
                     order.deliveryAddress.province,
                     order.deliveryAddress.postalCode,
+                    order.deliveryAddress.country,
                   ]
                     .filter(Boolean)
                     .join(", ")}
@@ -380,6 +489,12 @@ function OrderDetail({
                 <dt>Collection location</dt>
                 <dd>
                   {order.collectionLocation.name} · {order.collectionLocation.address}
+                  {order.collectionLocation.contactName
+                    ? ` · ${order.collectionLocation.contactName}`
+                    : ""}
+                  {order.collectionLocation.contactMobile
+                    ? ` · ${order.collectionLocation.contactMobile}`
+                    : ""}
                   {order.collectionLocation.instructions
                     ? ` · ${order.collectionLocation.instructions}`
                     : ""}
@@ -406,6 +521,9 @@ function OrderDetail({
 
         <section className="admin-order-panel">
           <h4>Order items and historic total</h4>
+          {order.items.length === 0 ? (
+            <p className="admin-muted">No item lines were returned for this order.</p>
+          ) : null}
           <ul className="admin-order-products">
             {order.items.map((item) => (
               <li key={`${order.id}-${item.productId}`}>
@@ -414,6 +532,7 @@ function OrderDetail({
                 ) : null}
                 <div>
                   <strong>{item.name}</strong>
+                  {item.sku ? <span>SKU: {item.sku}</span> : null}
                   <span>
                     {item.quantity} × {formatCurrency(item.unitPriceCents)}
                   </span>
@@ -448,6 +567,13 @@ function OrderDetail({
 
         <section className="admin-order-panel">
           <h4>Payment history</h4>
+          <p>
+            <strong>Payment method:</strong>{" "}
+            {order.paymentAttempts.length > 0 ? "PayFast" : "Not recorded"}
+          </p>
+          <p>
+            <strong>Payment status:</strong> {paymentStatusLabel(order.status)}
+          </p>
           {order.paymentAttempts.length === 0 ? (
             <p className="admin-muted">No payment attempts are recorded.</p>
           ) : (
@@ -469,6 +595,71 @@ function OrderDetail({
             </ol>
           )}
         </section>
+
+        {order.cancellation ? (
+          <section className="admin-order-panel">
+            <h4>Cancellation record</h4>
+            <p><strong>Reason:</strong> {order.cancellation.reason}</p>
+            <p><strong>Cancelled:</strong> {formatDate(order.cancellation.cancelledAt)}</p>
+            {order.cancellation.cancelledBy ? (
+              <p><strong>Administrator ID:</strong> {order.cancellation.cancelledBy}</p>
+            ) : null}
+            {hadPaidPayment ? (
+              <p className="admin-order-warning">
+                This order had a confirmed payment when cancelled. No refund was issued by this
+                action; handle any refund separately.
+              </p>
+            ) : null}
+          </section>
+        ) : null}
+
+        {order.archiveHistory && order.archiveHistory.length > 0 ? (
+          <section className="admin-order-panel">
+            <h4>Archive history</h4>
+            <ol className="admin-order-timeline">
+              {order.archiveHistory.map((event, index) => (
+                <li key={`${event.occurredAt}-${index}`}>
+                  <strong>{humanize(event.action)}</strong>
+                  <span>{formatDate(event.occurredAt)}</span>
+                  <span>Administrator ID: {event.administratorId}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
+
+        {canCancel && !order.archivedAt ? (
+          <section className="admin-order-panel">
+            <h4>Cancel order</h4>
+            <p>
+              Cancellation does not issue a refund. Paid orders can only be cancelled before
+              dispatch, after shipment activity is resolved.
+            </p>
+            <label>
+              Cancellation reason
+              <textarea
+                value={cancellationReason}
+                maxLength={200}
+                onChange={(event) => setCancellationReason(event.target.value)}
+              />
+            </label>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={cancelOrderMutation.isPending || cancellationReason.trim().length < 3}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    `Cancel ${order.orderNumber}? This does not issue a refund.`,
+                  )
+                )
+                  cancelOrderMutation.mutate(cancellationReason.trim());
+              }}
+            >
+              {cancelOrderMutation.isPending ? "Cancelling…" : "Cancel order"}
+            </Button>
+          </section>
+        ) : null}
 
         <section className="admin-order-panel">
           <h4>Shipment activity</h4>
@@ -783,20 +974,13 @@ function OrderDetail({
 
 export function AdminOrdersWorkspace() {
   const [filterForm, setFilterForm] = useState<FilterForm>(emptyFilters);
-  const [filters, setFilters] = useState<AdminOrderFilters>({});
+  const [filters, setFilters] = useState<AdminOrderFilters>({ archiveStatus: "active" });
   const [page, setPage] = useState(1);
-  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [filterError, setFilterError] = useState<string | null>(null);
 
   const ordersQuery = useQuery({
     queryKey: ["admin", "orders", page, filters],
     queryFn: () => adminApi.getOrders(page, pageSize, filters),
-    retry: false,
-  });
-  const detailQuery = useQuery({
-    queryKey: ["admin", "order", selectedOrderId],
-    queryFn: () => adminApi.getOrder(selectedOrderId ?? ""),
-    enabled: selectedOrderId !== null,
     retry: false,
   });
 
@@ -808,6 +992,7 @@ export function AdminOrdersWorkspace() {
     }
     setFilterError(null);
     const nextFilters: AdminOrderFilters = {
+      archiveStatus: filterForm.archiveStatus,
       ...(filterForm.q.trim() ? { q: filterForm.q.trim() } : {}),
       ...(filterForm.paymentStatus ? { paymentStatus: filterForm.paymentStatus } : {}),
       ...(filterForm.fulfillmentStatus
@@ -822,7 +1007,7 @@ export function AdminOrdersWorkspace() {
 
   const clearFilters = () => {
     setFilterForm(emptyFilters);
-    setFilters({});
+    setFilters({ archiveStatus: "active" });
     setFilterError(null);
     setPage(1);
   };
@@ -831,23 +1016,12 @@ export function AdminOrdersWorkspace() {
     <section className="admin-card admin-wide admin-orders-workspace">
       <div className="admin-section-heading">
         <div>
-          <h3>Orders and fulfilment</h3>
+          <h3>Orders</h3>
           <p className="admin-muted">
-            Review payment and fulfilment independently, then manage delivery from the order
-            record.
+            Review customer orders and open a record to manage its payment, fulfilment, and retained
+            history.
           </p>
         </div>
-      </div>
-
-      <div className="admin-order-metrics" aria-label="Order summary">
-        <SummaryCard label="All orders" value={ordersQuery.data?.metrics?.totalOrders} />
-        <SummaryCard
-          label="Awaiting payment"
-          value={ordersQuery.data?.metrics?.awaitingPayment}
-        />
-        <SummaryCard label="Paid to fulfil" value={ordersQuery.data?.metrics?.paidToFulfil} />
-        <SummaryCard label="Dispatched" value={ordersQuery.data?.metrics?.dispatched} />
-        <SummaryCard label="Delivered / collected" value={ordersQuery.data?.metrics?.completed} />
       </div>
 
       <form className="admin-filter-form admin-order-filter-form" onSubmit={applyFilters}>
@@ -860,6 +1034,21 @@ export function AdminOrdersWorkspace() {
             }
             placeholder="Order number, customer, email, phone, waybill"
           />
+        </label>
+        <label>
+          Order visibility
+          <select
+            value={filterForm.archiveStatus}
+            onChange={(event) =>
+              setFilterForm((current) => ({
+                ...current,
+                archiveStatus: event.target.value === "archived" ? "archived" : "active",
+              }))
+            }
+          >
+            <option value="active">Active orders</option>
+            <option value="archived">Archived orders</option>
+          </select>
         </label>
         <label>
           Payment status
@@ -949,8 +1138,10 @@ export function AdminOrdersWorkspace() {
                   <tr>
                     <th scope="col">Order</th>
                     <th scope="col">Customer</th>
+                    <th scope="col">Items</th>
                     <th scope="col">Payment</th>
                     <th scope="col">Fulfilment</th>
+                    <th scope="col">Method</th>
                     <th scope="col">Total</th>
                     <th scope="col">Placed</th>
                     <th scope="col">
@@ -969,22 +1160,27 @@ export function AdminOrdersWorkspace() {
                         {order.isGuest ? <small>Guest checkout</small> : null}
                       </td>
                       <td>
-                        <span>{order.customerName ?? "Customer"}</span>
-                        <small>{order.customerEmail}</small>
+                        <span>
+                          {order.customerName ??
+                            order.deliveryAddress?.recipientName ??
+                            "Customer"}
+                        </span>
+                        <small>{order.customerEmail ?? "Email not recorded"}</small>
                       </td>
-                      <td>{humanize(order.status)}</td>
-                      <td>{humanize(order.fulfillmentStatus)}</td>
+                      <td>{order.items?.length ?? 0}</td>
+                      <td>{paymentStatusLabel(order.status)}</td>
+                      <td>{fulfillmentStatusLabel(order.fulfillmentStatus)}</td>
+                      <td>{humanize(order.fulfillmentMethod)}</td>
                       <td>{formatCurrency(order.totalCents)}</td>
                       <td>{formatDate(order.createdAt)}</td>
                       <td>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          aria-current={selectedOrderId === order.id ? "page" : undefined}
-                          onClick={() => setSelectedOrderId(order.id)}
+                        <Link
+                          className="admin-order-view-link"
+                          to="/admin/orders/$orderId"
+                          params={{ orderId: order.id }}
                         >
                           View order
-                        </Button>
+                        </Link>
                       </td>
                     </tr>
                   ))}
@@ -1022,27 +1218,29 @@ export function AdminOrdersWorkspace() {
           </div>
         </>
       ) : null}
+    </section>
+  );
+}
 
-      {selectedOrderId ? (
-        <div className="admin-order-selected">
-          {detailQuery.isPending ? <p role="status">Loading order details…</p> : null}
-          {detailQuery.isError ? (
-            <div className="admin-order-feedback" role="alert">
-              <p>{safeOrderError(detailQuery.error, "Order details")}</p>
-              <Button type="button" variant="outline" onClick={() => void detailQuery.refetch()}>
-                Retry
-              </Button>
-            </div>
-          ) : null}
-          {detailQuery.data ? (
-            <OrderDetail
-              key={detailQuery.data.id}
-              order={detailQuery.data}
-              onClose={() => setSelectedOrderId(null)}
-            />
-          ) : null}
+export function AdminOrderDetailPage({ orderId }: { orderId: string }) {
+  const detailQuery = useQuery({
+    queryKey: ["admin", "order", orderId],
+    queryFn: () => adminApi.getOrder(orderId),
+    retry: false,
+  });
+
+  return (
+    <section className="admin-card admin-wide admin-orders-workspace">
+      {detailQuery.isPending ? <p role="status">Loading order details…</p> : null}
+      {detailQuery.isError ? (
+        <div className="admin-order-feedback" role="alert">
+          <p>{safeOrderError(detailQuery.error, "Order details")}</p>
+          <Button type="button" variant="outline" onClick={() => void detailQuery.refetch()}>
+            Retry
+          </Button>
         </div>
       ) : null}
+      {detailQuery.data ? <OrderDetail key={detailQuery.data.id} order={detailQuery.data} /> : null}
     </section>
   );
 }

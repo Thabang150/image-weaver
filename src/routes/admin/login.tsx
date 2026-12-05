@@ -16,6 +16,10 @@ function AdminLoginRoute() {
       void navigate({ to: "/preview" });
       return;
     }
+    if (view === "admin") {
+      void navigate({ to: "/admin/orders" });
+      return;
+    }
     if (view === "admin-register") {
       void navigate({ to: "/admin/register" });
       return;

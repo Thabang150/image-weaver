@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
-import { AdminOrdersWorkspace } from "@/components/storefront/admin-orders-workspace";
 import { ApiHttpError, ApiResponseError, CsrfTokenError } from "@/lib/api/client";
 import {
   adminApi,
@@ -13,7 +13,7 @@ import {
 } from "@/lib/api/admin";
 import { isAllowedProductImageUrl } from "@/lib/image-url";
 
-type AdminSection = "overview" | "products" | "categories" | "inventory" | "analytics" | "orders";
+type AdminSection = "overview" | "products" | "categories" | "inventory" | "analytics";
 type ProductStatus = AdminProduct["status"];
 
 function isProductStatus(value: string): value is ProductStatus {
@@ -26,7 +26,6 @@ const sections: Array<{ id: AdminSection; label: string }> = [
   { id: "categories", label: "Categories" },
   { id: "inventory", label: "Inventory" },
   { id: "analytics", label: "Analytics" },
-  { id: "orders", label: "Orders" },
 ];
 
 function safeAdminError(error: unknown, action: string): string {
@@ -149,22 +148,20 @@ function AdminManagement() {
             {section.label}
           </Button>
         ))}
+        <Link className="admin-orders-portal-link" to="/admin/orders">
+          Orders portal
+        </Link>
       </nav>
       {activeSection === "overview" ? <AdminOverview /> : null}
       {activeSection === "products" ? <ProductManagement /> : null}
       {activeSection === "categories" ? <CategoryManagement /> : null}
       {activeSection === "inventory" ? <InventoryManagement /> : null}
       {activeSection === "analytics" ? <AnalyticsReports /> : null}
-      {activeSection === "orders" ? <OrderManagement /> : null}
     </div>
   );
 }
 
 export { AdminManagement };
-
-function OrderManagement() {
-  return <AdminOrdersWorkspace />;
-}
 
 function AdminOverview() {
   const overviewQuery = useQuery({

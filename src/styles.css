@@ -1658,6 +1658,77 @@ body {
   align-items: start;
   gap: 18px;
 }
+.admin-orders-portal-link,
+.admin-order-view-link {
+  display: inline-flex;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 7px 12px;
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.admin-orders-portal-link:hover,
+.admin-order-view-link:hover {
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.admin-orders-shell {
+  display: grid;
+  max-width: 1480px;
+  gap: 18px;
+  margin: 0 auto;
+  padding: 28px 20px 48px;
+}
+.admin-orders-header,
+.admin-orders-navigation,
+.admin-order-header-actions,
+.admin-order-breadcrumb,
+.admin-order-status-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.admin-orders-header {
+  justify-content: space-between;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 16px;
+}
+.admin-orders-header h1 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 34px);
+}
+.admin-orders-header .admin-order-eyebrow,
+.admin-order-breadcrumb {
+  margin: 0;
+}
+.admin-orders-navigation a,
+.admin-order-breadcrumb a,
+.admin-order-back-link {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.admin-orders-navigation a[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.admin-order-breadcrumb {
+  margin-bottom: 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.admin-order-status-row span {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 12px;
+}
 .admin-wide {
   grid-column: 1 / -1;
 }
@@ -3034,6 +3105,15 @@ body {
   text-align: center;
 }
 @media (max-width: 760px) {
+  .admin-orders-shell {
+    padding: 18px 12px 32px;
+  }
+  .admin-orders-header {
+    align-items: flex-start;
+  }
+  .admin-order-header-actions {
+    align-items: flex-start;
+  }
   .admin-order-detail-grid {
     grid-template-columns: minmax(0, 1fr);
   }

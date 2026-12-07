@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowDown, ArrowRight, Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
+import { ArrowRight, Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { AdminPanel } from "@/components/storefront/admin";
@@ -331,7 +331,15 @@ function SiteFrame({
               </section>
               <section className="preview-footer-column preview-footer-contact" aria-labelledby="preview-footer-contact-title">
                 <h2 className="preview-footer-heading" id="preview-footer-contact-title">Get in Touch</h2>
-                <ContactActions />
+                <div className="preview-footer-contact-group">
+                  <h3>Consultations</h3>
+                  <a href="tel:0611478485">061 147 8485</a>
+                </div>
+                <div className="preview-footer-contact-group">
+                  <h3>General Enquiries &amp; Technical Support</h3>
+                  <a href="mailto:info@healtywayssa.co.za">info@healtywayssa.co.za</a>
+                  <a href="tel:0796871118">079 687 1118</a>
+                </div>
               </section>
             </div>
           </div>
@@ -939,17 +947,17 @@ function PreviewHome({
         />
         <div className="preview-home-hero-shade" aria-hidden="true" />
         <div className="preview-home-hero-content">
-          <p className="preview-home-eyebrow">Healthy Ways SA · A more intentional everyday</p>
-          <h1 id="preview-home-title">Find your natural rhythm.</h1>
+          <p className="preview-home-eyebrow">Healthy Ways SA · 20 years of business experience</p>
+          <h1 id="preview-home-title">Your Wellness Journey Starts With the Right Support.</h1>
           <p className="preview-home-hero-copy">
-            Thoughtfully selected wellness essentials to support a more intentional everyday.
+            Discover thoughtfully selected wellness products and get guidance from a business with 20 years of experience.
           </p>
           <div className="preview-home-actions">
             <Button onClick={() => onNavigate("shop")}>
-              Explore the collection <ArrowRight aria-hidden="true" />
+              Explore Products <ArrowRight aria-hidden="true" />
             </Button>
-            <a className="preview-home-text-link" href="#preview-ingredients">
-              Discover our ingredients <ArrowDown aria-hidden="true" />
+            <a className="preview-home-text-link preview-home-consultation-link" href="tel:0611478485">
+              Speak to Our Consultation Team
             </a>
           </div>
           <button
@@ -963,6 +971,11 @@ function PreviewHome({
           </button>
         </div>
         <p className="preview-home-hero-caption">A little closer to nature, a little closer to yourself.</p>
+      </section>
+
+      <section className="preview-home-trust preview-reveal" aria-label="Healthy Ways SA experience">
+        <strong>20 Years of Business Experience</strong>
+        <p>Two decades of serving customers, with a commitment to helping you navigate your wellness product choices.</p>
       </section>
 
       <section className="preview-home-goals preview-reveal" aria-labelledby="preview-goals-title">
@@ -1001,7 +1014,7 @@ function PreviewHome({
             <p className="preview-section-kicker">The collection</p>
             <h2 id="preview-featured-title">Thoughtful picks from our range</h2>
           </div>
-          <button type="button" onClick={() => onNavigate("shop")}>Shop all products <ArrowRight aria-hidden="true" /></button>
+          <button type="button" onClick={() => onNavigate("shop")}>View All Products <ArrowRight aria-hidden="true" /></button>
         </div>
         {featured.isPending ? (
           <div className="preview-featured-grid preview-home-product-grid" role="status" aria-label="Loading featured products">
@@ -1061,6 +1074,22 @@ function PreviewHome({
             })}
           </div>
         )}
+      </section>
+
+      <section className="preview-home-consultation preview-reveal" aria-labelledby="preview-consultation-title">
+        <div>
+          <p className="preview-section-kicker">Personal product guidance</p>
+          <h2 id="preview-consultation-title">Not Sure Where to Start?</h2>
+        </div>
+        <div className="preview-home-consultation-copy">
+          <p>
+            Choosing wellness products can feel overwhelming. Speak to our consultation team for guidance on finding products that suit your needs.
+          </p>
+          <strong>061 147 8485</strong>
+          <a className="preview-home-consultation-cta" href="tel:0611478485">
+            Call Our Consultation Team
+          </a>
+        </div>
       </section>
 
       <section className="preview-home-ingredients preview-reveal" id="preview-ingredients" aria-labelledby="preview-ingredients-title">
@@ -1133,8 +1162,8 @@ function PreviewHome({
         </p>
         <div className="preview-home-community-actions">
           <Button onClick={() => onNavigate("journal")}>Explore Discover <ArrowRight aria-hidden="true" /></Button>
-          <button type="button" className="preview-home-text-link" onClick={() => onNavigate("contact")}>
-            Talk to our team
+          <button type="button" className="preview-home-text-link" onClick={() => onNavigate("consultation")}>
+            Speak to the consultation team
           </button>
         </div>
       </section>
@@ -1159,13 +1188,13 @@ const publicPageCopy: Record<Exclude<PreviewView, "shop" | "home" | "login" | "c
     ],
   },
   contact: {
-    eyebrow: "Contact",
-    title: "How can we help?",
-    intro: "Reach our team for product guidance, order support or general questions.",
+    eyebrow: "Contact Healthy Ways SA",
+    title: "Choose the right team for your enquiry.",
+    intro: "Use the route below that best matches what you need help with.",
     sections: [
-      { title: "WhatsApp", copy: "Send us a WhatsApp message for a convenient conversation with our team." },
-      { title: "Email", copy: "Email info@healtywayssa.co.za for product, account or delivery questions." },
-      { title: "Queries, complaints & support", copy: "Call +27 79 687 1118 during standard business hours." },
+      { title: "Consultations & Product Guidance", copy: "Need help choosing products or looking for guidance? Contact our consultation team directly." },
+      { title: "General Enquiries & Customer Support", copy: "For order assistance, payment queries, delivery questions, account problems, technical support, or anything unrelated to consultations." },
+      { title: "Choose clearly", copy: "Consultation and product guidance use 061 147 8485. General support uses info@healtywayssa.co.za or 079 687 1118." },
     ],
   },
   consultation: {
@@ -1243,6 +1272,37 @@ const publicPageCopy: Record<Exclude<PreviewView, "shop" | "home" | "login" | "c
 
 function PublicPage({ view, onNavigate }: { view: keyof typeof publicPageCopy; onNavigate: (view: PreviewView) => void }) {
   const copy = publicPageCopy[view];
+  if (view === "contact") {
+    return (
+      <main className="wellness-public-page wellness-public-contact">
+        <header className="wellness-public-hero">
+          <p className="preview-section-kicker">{copy.eyebrow}</p>
+          <h1>{copy.title}</h1>
+          <p>{copy.intro}</p>
+        </header>
+        <section className="preview-contact-grid" aria-label="Healthy Ways SA contact routes">
+          <article className="preview-contact-card preview-contact-consultation">
+            <p className="preview-section-kicker">Product guidance</p>
+            <h2>Consultations &amp; Product Guidance</h2>
+            <p>Need help choosing products or looking for guidance? Contact our consultation team directly.</p>
+            <strong>061 147 8485</strong>
+            <a className="preview-contact-action" href="tel:0611478485">Call for a Consultation</a>
+          </article>
+          <article className="preview-contact-card preview-contact-support">
+            <p className="preview-section-kicker">Customer support</p>
+            <h2>General Enquiries &amp; Customer Support</h2>
+            <p>For order assistance, payment queries, delivery questions, account problems, technical support, or anything unrelated to consultations.</p>
+            <a className="preview-contact-email" href="mailto:info@healtywayssa.co.za">info@healtywayssa.co.za</a>
+            <strong>079 687 1118</strong>
+            <div className="preview-contact-actions">
+              <a className="preview-contact-action" href="mailto:info@healtywayssa.co.za">Email Support</a>
+              <a className="preview-contact-action preview-contact-action-secondary" href="tel:0796871118">Call Support</a>
+            </div>
+          </article>
+        </section>
+      </main>
+    );
+  }
   return (
     <main className="wellness-public-page">
       <header className="wellness-public-hero">

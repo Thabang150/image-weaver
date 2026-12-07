@@ -38,9 +38,11 @@ export function ContactActions({ consultation = false }: { consultation?: boolea
       >
         <MessageCircle size={15} strokeWidth={1.8} /> WhatsApp
       </a>
-      <a className="contact-link" href="mailto:info@healtywayssa.co.za">
-        <Mail size={14} strokeWidth={1.8} /> Email
-      </a>
+      {consultation ? null : (
+        <a className="contact-link" href="mailto:info@healtywayssa.co.za">
+          <Mail size={14} strokeWidth={1.8} /> Email
+        </a>
+      )}
       <a className="contact-link" href={phoneHref}>
         <Phone size={14} strokeWidth={1.8} /> {phoneLabel}
       </a>

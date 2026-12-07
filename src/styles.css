@@ -4739,3 +4739,229 @@ body {
 .healthyways-preview-scope .preview-home-community .preview-home-text-link {
   color: #292d28;
 }
+
+.healthyways-preview-scope .preview-home-trust {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: 28px;
+  max-width: 1440px;
+  margin: 0 auto;
+  border-top: 1px solid #dde2d7;
+  border-bottom: 1px solid #dde2d7;
+  padding: 26px clamp(24px, 9vw, 138px);
+  background: #f1f3ed;
+}
+.healthyways-preview-scope .preview-home-trust strong {
+  color: #344538;
+  font-family: var(--font-display);
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 500;
+}
+.healthyways-preview-scope .preview-home-trust p {
+  max-width: 620px;
+  margin: 0;
+  color: #657061;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.healthyways-preview-scope .preview-home-consultation-link {
+  min-height: 48px;
+  border: 1px solid rgb(255 255 255 / 72%);
+  border-radius: 0;
+  padding: 0 18px;
+  color: #fff;
+  text-align: center;
+}
+.healthyways-preview-scope .preview-home-consultation-link:hover {
+  background: rgb(255 255 255 / 10%);
+  color: #fff;
+}
+.healthyways-preview-scope .preview-home-consultation {
+  display: grid;
+  grid-template-columns: minmax(0, 0.75fr) minmax(0, 1.25fr);
+  align-items: center;
+  gap: clamp(30px, 7vw, 90px);
+  padding: clamp(64px, 8vw, 110px) clamp(24px, 9vw, 138px);
+  background: #dfe6d8;
+}
+.healthyways-preview-scope .preview-home-consultation h2 {
+  max-width: 520px;
+  margin: 0;
+  color: #344538;
+  font-family: var(--font-display);
+  font-size: clamp(42px, 5vw, 68px);
+  font-weight: 500;
+  line-height: 1;
+}
+.healthyways-preview-scope .preview-home-consultation-copy {
+  display: grid;
+  justify-items: start;
+  max-width: 620px;
+}
+.healthyways-preview-scope .preview-home-consultation-copy p {
+  margin: 0 0 18px;
+  color: #596356;
+  line-height: 1.75;
+}
+.healthyways-preview-scope .preview-home-consultation-copy strong {
+  margin-bottom: 16px;
+  color: #344538;
+  font-size: 18px;
+  letter-spacing: 0.04em;
+}
+.healthyways-preview-scope .preview-home-consultation-cta {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0;
+  background: #344538;
+  padding: 0 22px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.healthyways-preview-scope .preview-footer-contact-group {
+  display: grid;
+  gap: 6px;
+  margin-top: 12px;
+}
+.healthyways-preview-scope .preview-footer-contact-group h3 {
+  margin: 0 0 2px;
+  color: #f7f7f2;
+  font-size: 10px;
+  font-weight: 600;
+}
+.healthyways-preview-scope .preview-footer-contact-group a {
+  min-height: 28px;
+  align-content: center;
+  color: #dfe5db;
+  font-size: 12px;
+  text-decoration: none;
+}
+.healthyways-preview-scope .preview-footer-contact-group a:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.healthyways-preview-scope .preview-contact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 1280px;
+  gap: 18px;
+  margin: 0 auto;
+  padding: 10px 48px 90px;
+}
+.healthyways-preview-scope .preview-contact-card {
+  display: flex;
+  min-height: 330px;
+  flex-direction: column;
+  align-items: flex-start;
+  border: 1px solid #dde2d7;
+  border-radius: 0;
+  padding: clamp(28px, 4vw, 48px);
+  background: #fff;
+}
+.healthyways-preview-scope .preview-contact-consultation {
+  background: #dfe6d8;
+}
+.healthyways-preview-scope .preview-contact-card h2 {
+  max-width: 480px;
+  margin: 8px 0 18px;
+  color: #344538;
+  font-family: var(--font-display);
+  font-size: clamp(34px, 4vw, 48px);
+  font-weight: 500;
+  line-height: 1.05;
+}
+.healthyways-preview-scope .preview-contact-card > p:not(.preview-section-kicker) {
+  max-width: 520px;
+  margin: 0 0 20px;
+  color: #657061;
+  line-height: 1.75;
+}
+.healthyways-preview-scope .preview-contact-card strong,
+.healthyways-preview-scope .preview-contact-email {
+  color: #344538;
+  font-size: 17px;
+  font-weight: 600;
+}
+.healthyways-preview-scope .preview-contact-email {
+  margin-bottom: 8px;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  overflow-wrap: anywhere;
+}
+.healthyways-preview-scope .preview-contact-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 24px;
+}
+.healthyways-preview-scope .preview-contact-action {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #344538;
+  border-radius: 0;
+  background: #344538;
+  padding: 0 18px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.healthyways-preview-scope .preview-contact-consultation .preview-contact-action {
+  margin-top: 18px;
+}
+.healthyways-preview-scope .preview-contact-action-secondary {
+  background: transparent;
+  color: #344538;
+}
+@media (max-width: 680px) {
+  .healthyways-preview-scope .preview-home-trust {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    padding: 22px;
+  }
+  .healthyways-preview-scope .preview-home-consultation {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 58px 22px;
+  }
+  .healthyways-preview-scope .preview-home-consultation h2 {
+    font-size: 44px;
+  }
+  .healthyways-preview-scope .preview-home-consultation-cta,
+  .healthyways-preview-scope .preview-home-consultation-link {
+    width: 100%;
+  }
+  .healthyways-preview-scope .preview-footer-columns {
+    grid-template-columns: 1fr;
+  }
+  .healthyways-preview-scope .preview-footer-contact-group a {
+    min-height: 44px;
+  }
+  .healthyways-preview-scope .preview-contact-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 10px 22px 60px;
+  }
+  .healthyways-preview-scope .preview-contact-card {
+    min-height: 290px;
+    padding: 28px 22px;
+  }
+  .healthyways-preview-scope .preview-contact-card h2 {
+    font-size: 36px;
+  }
+  .healthyways-preview-scope .preview-contact-actions {
+    width: 100%;
+  }
+  .healthyways-preview-scope .preview-contact-action {
+    width: 100%;
+  }
+}

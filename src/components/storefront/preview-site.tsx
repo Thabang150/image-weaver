@@ -1,15 +1,12 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Menu, Search, ShoppingBag, UserRound, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Menu, Phone, Search, ShoppingBag, UserRound, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
 import { AdminPanel } from "@/components/storefront/admin";
-import { CartAddButton, CartPage, CartSheet, CartTrigger, useOptionalCart } from "@/components/storefront/cart";
-import {
-  Catalogue,
-  ProductPrice,
-  ProductStockNotice,
-} from "@/components/storefront/catalogue";
+import { CartPage, CartSheet, CartTrigger, useOptionalCart } from "@/components/storefront/cart";
+import { Catalogue } from "@/components/storefront/catalogue";
 import { AddressLocationFields } from "@/components/storefront/address-autocomplete";
+import { HomepageDesign } from "@/components/storefront/homepage-design";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -34,15 +31,7 @@ import {
 } from "@/lib/api/auth";
 import { isAdminUser } from "@/lib/auth/authorization";
 import { ordersApi } from "@/lib/api/orders";
-import {
-  catalogueApi,
-  getSellingPriceCents,
-  type PublicProductListing,
-} from "@/lib/api/catalogue";
-import {
-  getPrimaryProductImageUrl,
-  getResponsiveProductImage,
-} from "@/lib/image-url";
+import { catalogueApi, getSellingPriceCents } from "@/lib/api/catalogue";
 import { formatZarCents } from "@/lib/money";
 import { Brand, ContactActions } from "@/components/wellness";
 import { GuestCheckoutPage } from "@/components/storefront/guest-checkout";
@@ -199,12 +188,14 @@ function SiteFrame({
   onLogout,
   logoutBusy,
   onNavigate,
+  view,
 }: {
   children: ReactNode;
   user: PublicUser | undefined;
   onLogout: () => void;
   logoutBusy: boolean;
   onNavigate: (view: PreviewView, returnTo?: "cart" | "account" | "admin") => void;
+  view: PreviewView;
 }) {
   const isAdmin = user ? isAdminUser(user) : false;
   const cart = useOptionalCart();
@@ -214,16 +205,24 @@ function SiteFrame({
     setMobileMenuOpen(false);
     onNavigate(view);
   };
-  return (
+  const isHome = view === "home";
+  const frame = (
     <>
-      <header className="preview-header">
-        <div className="preview-header-inner">
-          <button className="preview-brand" type="button" onClick={() => onNavigate("home")} aria-label="Healthy Ways SA home">
-            <Brand className="preview-brand-image" />
+      <header className={`preview-header${isHome ? " hw-header" : ""}`}>
+        <div className={`preview-header-inner${isHome ? " hw-container hw-header-inner" : ""}`}>
+          <button
+            className={`preview-brand${isHome ? " hw-brand" : ""}`}
+            type="button"
+            onClick={() => onNavigate("home")}
+            aria-label="Healthy Ways SA home"
+          >
+            <Brand
+              className={`preview-brand-image${isHome ? " hw-brand-image" : ""}`}
+            />
           </button>
           <nav
             id="preview-primary-navigation"
-            className={`preview-nav${mobileMenuOpen ? " is-open" : ""}`}
+            className={`preview-nav${mobileMenuOpen ? " is-open" : ""}${isHome ? " hw-desktop-nav" : ""}`}
             aria-label="Main navigation"
             onKeyDown={(event) => {
               if (event.key === "Escape") {
@@ -237,8 +236,26 @@ function SiteFrame({
             <button type="button" onClick={() => navigateFromHeader("journal")}>Discover</button>
             <button type="button" onClick={() => navigateFromHeader("about")}>Our Story</button>
             <button type="button" onClick={() => navigateFromHeader("contact")}>Contact</button>
+            {isHome ? (
+              <>
+                <a className="hw-mobile-nav-call" href="tel:0611478485" onClick={() => setMobileMenuOpen(false)}>
+                  <Phone aria-hidden="true" size={17} />
+                  Speak to a Consultant
+                </a>
+                <CartTrigger
+                  className="hw-mobile-cart-trigger"
+                  onClick={() => setMobileMenuOpen(false)}
+                />
+              </>
+            ) : null}
           </nav>
-          <div className="preview-account-actions">
+          {isHome ? (
+            <a className="hw-header-cta" href="tel:0611478485">
+              <span>Speak to a Consultant</span>
+              <ArrowUpRight aria-hidden="true" size={17} />
+            </a>
+          ) : null}
+          <div className={`preview-account-actions${isHome ? " hw-header-actions" : ""}`}>
             <button
               type="button"
               className="preview-icon-button preview-search-link"
@@ -260,17 +277,19 @@ function SiteFrame({
                 <UserRound aria-hidden="true" />
               </button>
             ) : null}
-            <button
-              type="button"
-              className="preview-icon-button preview-cart-link"
-              aria-label={cart?.totalQuantity ? `Shopping bag, ${cart.totalQuantity} items` : "Shopping bag"}
-              onClick={() => navigateFromHeader("cart")}
-            >
-              <ShoppingBag aria-hidden="true" />
-              {cart && cart.totalQuantity > 0 ? (
-                <span className="preview-header-cart-count" aria-hidden="true">{cart.totalQuantity}</span>
-              ) : null}
-            </button>
+            {!isHome ? (
+              <button
+                type="button"
+                className="preview-icon-button preview-cart-link"
+                aria-label={cart?.totalQuantity ? `Shopping bag, ${cart.totalQuantity} items` : "Shopping bag"}
+                onClick={() => navigateFromHeader("cart")}
+              >
+                <ShoppingBag aria-hidden="true" />
+                {cart && cart.totalQuantity > 0 ? (
+                  <span className="preview-header-cart-count" aria-hidden="true">{cart.totalQuantity}</span>
+                ) : null}
+              </button>
+            ) : null}
             {isAdmin ? (
               <button type="button" className="preview-account-link" onClick={() => navigateFromHeader("admin")}>
                 Admin
@@ -281,6 +300,7 @@ function SiteFrame({
                 {logoutBusy ? "Signing out…" : "Sign out"}
               </button>
             ) : null}
+            {isHome ? <CartTrigger className="hw-header-cart" iconOnly /> : null}
           </div>
           <button
             ref={menuToggleRef}
@@ -296,11 +316,13 @@ function SiteFrame({
         </div>
       </header>
       {children}
-      <footer className="preview-footer">
+      <footer className={`preview-footer${isHome ? " hw-footer" : ""}`}>
         <div className="preview-footer-inner">
           <div className="preview-footer-main">
             <div className="preview-footer-brand-column">
-              <Brand className="preview-footer-brand" />
+              <Brand
+                className={`preview-footer-brand${isHome ? " hw-footer-brand-image" : ""}`}
+              />
               <p>Rooted in nature. Made for your wellbeing.</p>
             </div>
             <div className="preview-footer-columns">
@@ -355,6 +377,7 @@ function SiteFrame({
       </footer>
     </>
   );
+  return isHome ? <div className="hw-site">{frame}</div> : frame;
 }
 
 export function PreviewSite({
@@ -687,6 +710,7 @@ export function PreviewSite({
           onLogout={() => void logout()}
           logoutBusy={logoutBusy}
           onNavigate={navigatePreview}
+          view={view}
         >
           {sessionQuery.isError ? (
             <div className="mx-auto max-w-7xl px-5 pt-4">
@@ -768,7 +792,7 @@ function CartProviderView({
   return (
     <>
       {content}
-      {view !== "cart" && view !== "admin" ? (
+      {view !== "cart" && view !== "admin" && view !== "home" ? (
         <div className="fixed bottom-5 right-5 z-40">
           <CartTrigger />
         </div>
@@ -804,42 +828,6 @@ function AccessMessage({
   );
 }
 
-function PreviewHomeProductImage({ product }: { product: PublicProductListing }) {
-  const [failed, setFailed] = useState(false);
-  const [useOriginal, setUseOriginal] = useState(false);
-  const image = getPrimaryProductImageUrl(product.primaryImageReference);
-  const responsiveImage = image
-    ? getResponsiveProductImage(image, [320, 480, 640], { aspectRatio: 1.14 })
-    : undefined;
-
-  if (!image || failed) {
-    return (
-      <span className="preview-home-image-fallback" role="img" aria-label={`${product.name} image unavailable`}>
-        Image unavailable
-      </span>
-    );
-  }
-
-  return (
-    <img
-      src={useOriginal ? image : responsiveImage?.src ?? image}
-      srcSet={useOriginal ? undefined : responsiveImage?.srcSet}
-      sizes="(max-width: 640px) 80vw, 320px"
-      alt={product.name}
-      width={480}
-      height={547}
-      loading="lazy"
-      onError={() => {
-        if (!useOriginal && responsiveImage) {
-          setUseOriginal(true);
-          return;
-        }
-        setFailed(true);
-      }}
-    />
-  );
-}
-
 function PreviewHome({
   onNavigate,
   onSelectProduct,
@@ -847,30 +835,6 @@ function PreviewHome({
   onNavigate: (view: PreviewView) => void;
   onSelectProduct: (slug: string) => void;
 }) {
-  const [selectedIngredient, setSelectedIngredient] = useState("Lion’s Mane");
-  const [breathingActive, setBreathingActive] = useState(false);
-  useEffect(() => {
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const sections = document.querySelectorAll<HTMLElement>(".preview-home .preview-reveal");
-    if (reducedMotion || !("IntersectionObserver" in window)) {
-      sections.forEach((section) => section.classList.add("is-visible"));
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
-            observer.unobserve(entry.target);
-          }
-        });
-      },
-      { threshold: 0.12 },
-    );
-    sections.forEach((section) => observer.observe(section));
-    return () => observer.disconnect();
-  }, []);
   const featured = useQuery({
     queryKey: ["preview-home-featured"],
     queryFn: ({ signal }) => catalogueApi.getProducts({
@@ -884,6 +848,14 @@ function PreviewHome({
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });
+  const categories = useQuery({
+    queryKey: ["catalogue", "homepage-categories"],
+    queryFn: ({ signal }) => catalogueApi.getCategories({ signal }),
+    staleTime: 60 * 1000,
+    retry: shouldRetryApiQuery,
+    refetchOnReconnect: false,
+    refetchOnWindowFocus: false,
+  });
   const featuredProducts = featured.data?.products
     .filter((product) =>
       product.isAvailable === true &&
@@ -892,282 +864,19 @@ function PreviewHome({
       getSellingPriceCents(product) !== undefined
     )
     .slice(0, 4) ?? [];
-  const [selectedGoal, setSelectedGoal] = useState("Everyday wellness");
-  const goals = [
-    "Calm",
-    "Focus",
-    "Everyday wellness",
-    "Vitality",
-    "Rest & recovery",
-  ];
-  const goalDescriptions: Record<string, string> = {
-    Calm: "A quiet moment can begin with a slower breath, a simple ritual or a little more room in the day.",
-    Focus: "Explore practical ways to shape a more intentional space for the task in front of you.",
-    "Everyday wellness": "Build from the basics that fit your life: nourishment, movement, rest and connection.",
-    Vitality: "Consider the everyday routines that help you feel engaged with the things that matter.",
-    "Rest & recovery": "Make space for rest as part of a balanced routine, and seek qualified advice when needed.",
-  };
-  const ingredients = [
-    {
-      name: "Lion’s Mane",
-      type: "Mushroom",
-      description: "A distinctive edible mushroom. Product labels can clarify the part used, preparation and other ingredients.",
-    },
-    {
-      name: "Ashwagandha",
-      type: "Botanical",
-      description: "A plant in the nightshade family. Check each product label for the form used and relevant cautions.",
-    },
-    {
-      name: "Magnesium Glycinate",
-      type: "Mineral form",
-      description: "A form of magnesium paired with glycine. Compare the label for the amount of elemental magnesium per serving.",
-    },
-    {
-      name: "Moringa",
-      type: "Botanical",
-      description: "A plant used in foods and ingredient preparations. The product label explains its form and composition.",
-    },
-    {
-      name: "Collagen",
-      type: "Protein",
-      description: "A structural protein used as an ingredient. Check the source and allergen information on the product label.",
-    },
-  ];
-  const activeIngredient = ingredients.find(({ name }) => name === selectedIngredient) ?? ingredients[0];
-
   return (
-    <main className="preview-home">
-      <section className={`preview-home-hero${breathingActive ? " is-breathing" : ""}`} aria-labelledby="preview-home-title">
-        <img
-          src="/images/botanical-hero.webp"
-          alt=""
-          className="preview-home-hero-image"
-          fetchPriority="high"
-        />
-        <div className="preview-home-hero-shade" aria-hidden="true" />
-        <div className="preview-home-hero-content">
-          <p className="preview-home-eyebrow">Healthy Ways SA · 20 years of business experience</p>
-          <h1 id="preview-home-title">Your Wellness Journey Starts With the Right Support.</h1>
-          <p className="preview-home-hero-copy">
-            Discover thoughtfully selected wellness products and get guidance from a business with 20 years of experience.
-          </p>
-          <div className="preview-home-actions">
-            <Button onClick={() => onNavigate("shop")}>
-              Explore Products <ArrowRight aria-hidden="true" />
-            </Button>
-            <a className="preview-home-text-link preview-home-consultation-link" href="tel:0611478485">
-              Speak to Our Consultation Team
-            </a>
-          </div>
-          <button
-            type="button"
-            className="preview-home-breathing-toggle"
-            aria-pressed={breathingActive}
-            onClick={() => setBreathingActive((active) => !active)}
-          >
-            <span className="preview-home-breathing-orbit" aria-hidden="true" />
-            {breathingActive ? "Pause the breathing rhythm" : "Find a breathing rhythm"}
-          </button>
-        </div>
-        <p className="preview-home-hero-caption">A little closer to nature, a little closer to yourself.</p>
-      </section>
-
-      <section className="preview-home-trust preview-reveal" aria-label="Healthy Ways SA experience">
-        <strong>20 Years of Business Experience</strong>
-        <p>Two decades of serving customers, with a commitment to helping you navigate your wellness product choices.</p>
-      </section>
-
-      <section className="preview-home-goals preview-reveal" aria-labelledby="preview-goals-title">
-        <div className="preview-home-section-heading">
-          <p className="preview-section-kicker">A place to begin</p>
-          <h2 id="preview-goals-title">How would you like to feel?</h2>
-          <p>
-            Explore the routines and questions that matter to you. These themes are for discovery,
-            not product recommendations or promises of an outcome.
-          </p>
-        </div>
-        <div className="preview-home-goal-list" role="group" aria-label="Choose a wellbeing theme">
-          {goals.map((goal, index) => (
-            <button
-              className={`preview-home-goal${selectedGoal === goal ? " is-selected" : ""}`}
-              type="button"
-              key={goal}
-              aria-pressed={selectedGoal === goal}
-              onClick={() => setSelectedGoal(goal)}
-            >
-              <span className="preview-home-goal-number">0{index + 1}</span>
-              <span className="preview-home-goal-label">{goal}</span>
-              <ArrowRight aria-hidden="true" />
-            </button>
-          ))}
-        </div>
-        <div className="preview-home-goal-note" aria-live="polite" key={selectedGoal}>
-          <span className="preview-home-note-index">A note on {selectedGoal.toLowerCase()}</span>
-          <p>{goalDescriptions[selectedGoal]}</p>
-        </div>
-      </section>
-
-      <section className="preview-featured preview-home-products preview-reveal" aria-labelledby="preview-featured-title">
-        <div className="preview-featured-heading preview-home-section-heading">
-          <div>
-            <p className="preview-section-kicker">The collection</p>
-            <h2 id="preview-featured-title">Thoughtful picks from our range</h2>
-          </div>
-          <button type="button" onClick={() => onNavigate("shop")}>View All Products <ArrowRight aria-hidden="true" /></button>
-        </div>
-        {featured.isPending ? (
-          <div className="preview-featured-grid preview-home-product-grid" role="status" aria-label="Loading featured products">
-            {[0, 1, 2, 3].map((item) => <div className="preview-featured-skeleton" key={item} />)}
-          </div>
-        ) : featured.isError ? (
-          <div className="preview-featured-state" role="alert">
-            <p>The collection could not be loaded just now.</p>
-            <button type="button" onClick={() => void featured.refetch()}>Try again</button>
-          </div>
-        ) : featuredProducts.length === 0 ? (
-          <div className="preview-featured-state" role="status">Our range is being updated. Please check back soon.</div>
-        ) : (
-          <div className="preview-featured-grid preview-home-product-grid">
-            {featuredProducts.map((product) => {
-              const sellingPriceCents = getSellingPriceCents(product);
-              return (
-                <article className="preview-featured-card" key={product.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelectProduct(product.slug)}
-                    className="preview-featured-image-button"
-                    aria-label={`View ${product.name} details`}
-                  >
-                    <PreviewHomeProductImage product={product} />
-                  </button>
-                  <p>{product.category.name}</p>
-                  <button
-                    type="button"
-                    className="preview-home-product-name"
-                    onClick={() => onSelectProduct(product.slug)}
-                  >
-                    {product.name}
-                  </button>
-                  <ProductStockNotice product={product} />
-                  <ProductPrice product={product} className="preview-featured-price" />
-                  <CartAddButton
-                    product={{
-                      id: product.id,
-                      name: product.name,
-                      slug: product.slug,
-                      ...(sellingPriceCents === undefined
-                        ? {}
-                        : { priceCents: sellingPriceCents }),
-                      ...(product.stockQuantity === undefined
-                        ? {}
-                        : { stockQuantity: product.stockQuantity }),
-                      isAvailable: product.isAvailable,
-                    }}
-                    quantity={1}
-                    disabled={sellingPriceCents === undefined}
-                  >
-                    Add to bag
-                  </CartAddButton>
-                </article>
-              );
-            })}
-          </div>
-        )}
-      </section>
-
-      <section className="preview-home-consultation preview-reveal" aria-labelledby="preview-consultation-title">
-        <div>
-          <p className="preview-section-kicker">Personal product guidance</p>
-          <h2 id="preview-consultation-title">Not Sure Where to Start?</h2>
-        </div>
-        <div className="preview-home-consultation-copy">
-          <p>
-            Choosing wellness products can feel overwhelming. Speak to our consultation team for guidance on finding products that suit your needs.
-          </p>
-          <strong>061 147 8485</strong>
-          <a className="preview-home-consultation-cta" href="tel:0611478485">
-            Call Our Consultation Team
-          </a>
-        </div>
-      </section>
-
-      <section className="preview-home-ingredients preview-reveal" id="preview-ingredients" aria-labelledby="preview-ingredients-title">
-        <div className="preview-home-ingredient-intro">
-          <p className="preview-section-kicker">The language of ingredients</p>
-          <h2 id="preview-ingredients-title">Curiosity is a good place to start.</h2>
-          <p>
-            Take a closer look at some of the ingredients in our range. Clear labels and reliable
-            information help you make choices that are right for you.
-          </p>
-          <p className="preview-home-ingredient-disclaimer">
-            General ingredient information only. It is not medical advice and does not describe
-            every product formulation.
-          </p>
-        </div>
-        <div className="preview-home-ingredient-explorer">
-          <div className="preview-home-ingredient-tabs" role="group" aria-label="Explore ingredients">
-            {ingredients.map(({ name }, index) => (
-              <button
-                type="button"
-                aria-pressed={selectedIngredient === name}
-                key={name}
-                onClick={() => setSelectedIngredient(name)}
-              >
-                <span>0{index + 1}</span>{name}
-              </button>
-            ))}
-          </div>
-          <div
-            className="preview-home-ingredient-detail"
-            id="preview-ingredient-detail"
-            aria-live="polite"
-            key={activeIngredient.name}
-          >
-            <span className="preview-home-ingredient-type">{activeIngredient.type}</span>
-            <h3>{activeIngredient.name}</h3>
-            <p>{activeIngredient.description}</p>
-            <button type="button" className="preview-home-text-link" onClick={() => onNavigate("shop")}>
-              Browse the range <ArrowRight aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <section className="preview-home-story preview-reveal" aria-labelledby="preview-story-title">
-        <figure className="preview-home-story-image">
-          <img src="/images/botanical-hero.webp" alt="Olive-toned botanical branches against warm light" loading="lazy" />
-          <figcaption>Rooted in nature. Made for your wellbeing.</figcaption>
-        </figure>
-        <div className="preview-home-story-copy">
-          <p className="preview-section-kicker">Our story</p>
-          <h2 id="preview-story-title">A considered approach to everyday wellness.</h2>
-          <p>
-            The Healthy Ways SA journey is grounded in thoughtful product selection, clear
-            information and personal care. We believe everyday wellness should feel considered,
-            understandable and personal.
-          </p>
-          <button type="button" className="preview-home-text-link" onClick={() => onNavigate("about")}>
-            Get to know us <ArrowRight aria-hidden="true" />
-          </button>
-        </div>
-      </section>
-
-      <section className="preview-home-community preview-reveal" aria-labelledby="preview-community-title">
-        <p className="preview-section-kicker">Keep discovering</p>
-        <h2 id="preview-community-title">Wellness is personal. Learning can be shared.</h2>
-        <p>
-          Find practical notes on mindful routines, reading product labels and knowing when to ask
-          for qualified advice.
-        </p>
-        <div className="preview-home-community-actions">
-          <Button onClick={() => onNavigate("journal")}>Explore Discover <ArrowRight aria-hidden="true" /></Button>
-          <button type="button" className="preview-home-text-link" onClick={() => onNavigate("consultation")}>
-            Speak to the consultation team
-          </button>
-        </div>
-      </section>
-    </main>
+    <HomepageDesign
+      categories={categories.data?.categories ?? []}
+      categoriesLoading={categories.isPending}
+      categoriesError={categories.isError}
+      onRetryCategories={() => void categories.refetch()}
+      products={featuredProducts}
+      productsLoading={featured.isPending}
+      productsError={featured.isError}
+      onRetryProducts={() => void featured.refetch()}
+      onNavigate={onNavigate}
+      onSelectProduct={onSelectProduct}
+    />
   );
 }
 

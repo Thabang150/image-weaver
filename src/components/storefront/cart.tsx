@@ -828,7 +828,15 @@ function CartProductImage({ imageUrl }: { imageUrl?: string }) {
   );
 }
 
-export function CartTrigger() {
+export function CartTrigger({
+  className,
+  iconOnly = false,
+  onClick,
+}: {
+  className?: string;
+  iconOnly?: boolean;
+  onClick?: () => void;
+} = {}) {
   const cart = useOptionalCart();
   const totalQuantity = cart?.totalQuantity ?? 0;
   const setIsOpen = cart?.setIsOpen ?? (() => undefined);
@@ -837,12 +845,15 @@ export function CartTrigger() {
     <Button
       type="button"
       variant="outline"
-      className="cart-trigger"
-      onClick={() => setIsOpen(true)}
+      className={["cart-trigger", className].filter(Boolean).join(" ")}
+      onClick={() => {
+        setIsOpen(true);
+        onClick?.();
+      }}
       aria-label={totalQuantity > 0 ? `Open cart with ${totalQuantity} items` : "Open cart"}
     >
       <ShoppingBag aria-hidden="true" size={16} />
-      <span>Cart</span>
+      <span className={iconOnly ? "sr-only" : undefined}>Cart</span>
       {totalQuantity > 0 ? <span className="cart-badge">{totalQuantity}</span> : null}
     </Button>
   );

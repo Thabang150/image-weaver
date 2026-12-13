@@ -4965,3 +4965,279 @@ body {
     width: 100%;
   }
 }
+
+.healthyways-preview-scope .hw-shop-site {
+  min-height: 100vh;
+  background: var(--hw-cream);
+  color: var(--hw-ink);
+  font-family: var(--hw-font-sans);
+}
+.healthyways-preview-scope .hw-shop-site .preview-header {
+  border-bottom-color: var(--hw-line);
+  background: var(--hw-cream);
+}
+.healthyways-preview-scope .hw-shop-site .preview-header-inner {
+  display: flex;
+  width: min(var(--hw-content-width), calc(100% - var(--hw-side-space) * 2));
+  max-width: none;
+  min-height: 84px;
+  justify-content: space-between;
+  gap: clamp(14px, 2vw, 28px);
+  padding: 10px 0;
+}
+.healthyways-preview-scope .hw-shop-site .preview-brand {
+  flex: 0 0 144px;
+}
+.healthyways-preview-scope .hw-shop-site .preview-brand-image {
+  width: 144px;
+  height: auto;
+  max-height: 48px;
+}
+.healthyways-preview-scope .hw-shop-site .preview-nav {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  gap: clamp(14px, 2vw, 28px);
+}
+.healthyways-preview-scope .hw-shop-site .preview-nav button {
+  color: var(--hw-ink-soft);
+  font-family: var(--hw-font-sans);
+  font-size: 14px;
+  font-weight: var(--hw-font-weight-semibold);
+  transition: color var(--hw-motion-fast);
+}
+.healthyways-preview-scope .hw-shop-site .preview-nav button:hover {
+  color: var(--hw-deep-soft);
+}
+.healthyways-preview-scope .hw-shop-site .preview-account-actions {
+  flex: 0 0 auto;
+  gap: 8px;
+}
+.healthyways-preview-scope .hw-shop-site .preview-search-link,
+.healthyways-preview-scope .hw-shop-site .preview-cart-link {
+  border: 1px solid var(--hw-line);
+  border-radius: var(--hw-radius-pill);
+  background: var(--hw-white);
+  color: var(--hw-ink);
+  transition:
+    border-color var(--hw-motion-fast),
+    background var(--hw-motion-fast),
+    color var(--hw-motion-fast);
+}
+.healthyways-preview-scope .hw-shop-site .preview-search-link:hover,
+.healthyways-preview-scope .hw-shop-site .preview-cart-link:hover {
+  border-color: var(--hw-deep-soft);
+  background: var(--hw-lime);
+  color: var(--hw-deep);
+}
+.healthyways-preview-scope .hw-shop-site .preview-menu-toggle {
+  border: 1px solid var(--hw-line);
+  border-radius: var(--hw-radius-pill);
+  background: var(--hw-white);
+  color: var(--hw-ink);
+}
+.healthyways-preview-scope .hw-shop-site .catalogue-section {
+  width: min(var(--hw-content-width), calc(100% - var(--hw-side-space) * 2));
+  max-width: none;
+  padding: 48px 0 72px;
+}
+.healthyways-preview-scope .hw-shop-site .shop-hero {
+  max-width: none;
+  margin: 0 0 38px;
+  border: 0;
+  border-bottom: 1px solid var(--hw-line);
+  border-radius: 0;
+  padding: 0 0 32px;
+  background: none;
+  text-align: left;
+}
+.healthyways-preview-scope .hw-shop-site .shop-hero > .eyebrow,
+.healthyways-preview-scope .hw-shop-site .catalogue-header > .eyebrow {
+  color: var(--hw-deep-soft);
+  font-family: var(--hw-font-sans);
+  font-size: var(--hw-text-sm);
+  font-weight: var(--hw-font-weight-semibold);
+  letter-spacing: 0.08em;
+}
+.healthyways-preview-scope .hw-shop-site .shop-hero-title {
+  max-width: 760px;
+  margin: var(--hw-space-3) 0 0;
+  color: var(--hw-ink);
+  font-family: var(--hw-font-display);
+  font-size: var(--hw-text-section);
+  font-weight: var(--hw-font-weight-heading);
+  line-height: 1.14;
+}
+.healthyways-preview-scope .hw-shop-site .shop-hero-title em {
+  color: var(--hw-deep-soft);
+}
+.healthyways-preview-scope .hw-shop-site .shop-hero-copy {
+  max-width: 620px;
+  margin: var(--hw-space-4) 0 0;
+  color: var(--hw-muted);
+  font-size: 15px;
+  line-height: 1.65;
+}
+.healthyways-preview-scope .hw-shop-site .shop-hero-actions {
+  justify-content: flex-start;
+  margin-top: var(--hw-space-6);
+}
+.healthyways-preview-scope .hw-shop-site .shop-hero-cta {
+  min-height: 48px;
+  border: 1px solid var(--hw-lime);
+  border-radius: var(--hw-radius-pill);
+  background: var(--hw-lime);
+  padding-inline: var(--hw-space-6);
+  color: var(--hw-deep);
+  font-family: var(--hw-font-sans);
+  font-size: 14px;
+  font-weight: var(--hw-font-weight-bold);
+  box-shadow: var(--hw-shadow-button);
+  transition:
+    border-color var(--hw-motion-fast),
+    background var(--hw-motion-fast),
+    color var(--hw-motion-fast),
+    box-shadow var(--hw-motion-fast);
+}
+.healthyways-preview-scope .hw-shop-site .shop-hero-cta:hover {
+  border-color: var(--hw-deep);
+  background: var(--hw-deep);
+  color: var(--hw-white);
+  box-shadow: var(--hw-shadow-button-hover);
+}
+.healthyways-preview-scope .hw-shop-site .shop-hero-secondary {
+  border-color: var(--hw-line);
+  border-radius: var(--hw-radius-pill);
+  background: var(--hw-white);
+  color: var(--hw-ink);
+  font-family: var(--hw-font-sans);
+  font-weight: var(--hw-font-weight-semibold);
+}
+.healthyways-preview-scope .hw-shop-site .shop-hero-secondary:hover {
+  border-color: var(--hw-deep-soft);
+  background: var(--hw-white);
+}
+.healthyways-preview-scope .hw-shop-site .shop-hero-trust {
+  justify-content: flex-start;
+  gap: var(--hw-space-2) var(--hw-space-6);
+  margin: var(--hw-space-5) 0 0;
+  color: var(--hw-muted);
+  font-family: var(--hw-font-sans);
+  letter-spacing: 0;
+}
+.healthyways-preview-scope .hw-shop-site .shop-hero-trust svg {
+  color: var(--hw-deep-soft);
+}
+.healthyways-preview-scope .hw-shop-site .catalogue-header {
+  margin-bottom: var(--hw-space-6);
+  text-align: left;
+}
+.healthyways-preview-scope .hw-shop-site .catalogue-header .section-title {
+  margin: var(--hw-space-2) 0 0;
+  color: var(--hw-ink);
+  font-family: var(--hw-font-display);
+  font-size: var(--hw-text-section);
+  font-weight: var(--hw-font-weight-heading);
+  line-height: 1.2;
+}
+.healthyways-preview-scope .hw-shop-site .catalogue-header .launch-copy {
+  max-width: 720px;
+  margin: var(--hw-space-3) 0 0;
+  color: var(--hw-muted);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+@media (max-width: 1040px) {
+  .healthyways-preview-scope .hw-shop-site .preview-header-inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    width: 100%;
+    min-height: 76px;
+    gap: 12px;
+    padding: 10px var(--hw-side-space);
+  }
+  .healthyways-preview-scope .hw-shop-site .preview-brand {
+    flex-basis: auto;
+  }
+  .healthyways-preview-scope .hw-shop-site .preview-brand-image {
+    width: 156px;
+    height: auto;
+  }
+  .healthyways-preview-scope .hw-shop-site .preview-account-actions {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    gap: 4px;
+  }
+  .healthyways-preview-scope .hw-shop-site .preview-nav {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    z-index: 25;
+    display: none;
+    flex: none;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 0;
+    width: auto;
+    min-width: 0;
+    border-top: 1px solid var(--hw-line);
+    background: var(--hw-cream);
+    padding: 8px 26px 18px;
+  }
+  .healthyways-preview-scope .hw-shop-site .preview-nav.is-open {
+    display: flex;
+  }
+  .healthyways-preview-scope .hw-shop-site .preview-nav button {
+    min-height: 50px;
+    border-bottom: 1px solid var(--hw-line);
+    text-align: left;
+  }
+}
+
+@media (max-width: 760px) {
+  .healthyways-preview-scope .hw-shop-site .preview-header-inner {
+    min-height: 68px;
+    padding: 8px var(--hw-side-space);
+  }
+  .healthyways-preview-scope .hw-shop-site .preview-brand-image {
+    width: 142px;
+  }
+  .healthyways-preview-scope .hw-shop-site .preview-icon-button,
+  .healthyways-preview-scope .hw-shop-site .preview-menu-toggle {
+    flex-basis: 42px;
+    width: 42px;
+    height: 42px;
+  }
+  .healthyways-preview-scope .hw-shop-site .preview-menu-toggle {
+    grid-column: 3;
+    grid-row: 1;
+    justify-self: end;
+  }
+  .healthyways-preview-scope .hw-shop-site .preview-nav {
+    padding-inline: 20px;
+  }
+  .healthyways-preview-scope .hw-shop-site .catalogue-section {
+    padding-top: 36px;
+    padding-bottom: 56px;
+  }
+  .healthyways-preview-scope .hw-shop-site .shop-hero {
+    margin-bottom: 30px;
+    padding-bottom: 26px;
+  }
+  .healthyways-preview-scope .hw-shop-site .shop-hero-actions {
+    align-items: stretch;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .healthyways-preview-scope .hw-shop-site .preview-nav button,
+  .healthyways-preview-scope .hw-shop-site .preview-search-link,
+  .healthyways-preview-scope .hw-shop-site .preview-cart-link,
+  .healthyways-preview-scope .hw-shop-site .shop-hero-cta {
+    transition: none;
+  }
+}

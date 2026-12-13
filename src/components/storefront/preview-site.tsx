@@ -206,6 +206,7 @@ function SiteFrame({
     onNavigate(view);
   };
   const isHome = view === "home";
+  const isShop = view === "shop";
   const frame = (
     <>
       <header className={`preview-header${isHome ? " hw-header" : ""}`}>
@@ -377,7 +378,9 @@ function SiteFrame({
       </footer>
     </>
   );
-  return isHome ? <div className="hw-site">{frame}</div> : frame;
+  if (isHome) return <div className="hw-site">{frame}</div>;
+  if (isShop) return <div className="hw-shop-site">{frame}</div>;
+  return frame;
 }
 
 export function PreviewSite({

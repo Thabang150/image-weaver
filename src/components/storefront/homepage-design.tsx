@@ -154,10 +154,10 @@ interface AmbientOrb {
 }
 
 const AMBIENT_ORB_COLORS: ReadonlyArray<readonly [number, number, number]> = [
-  [181, 211, 135],
-  [217, 232, 153],
-  [250, 231, 189],
-  [239, 242, 217],
+  [146, 182, 96],
+  [198, 218, 101],
+  [226, 190, 126],
+  [248, 239, 204],
 ];
 
 function AmbientHeroCanvas() {
@@ -203,7 +203,7 @@ function AmbientHeroCanvas() {
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
           radius,
-          opacity: 0.22 + Math.random() * 0.18,
+          opacity: 0.34 + Math.random() * 0.16,
           phase: Math.random() * Math.PI * 2,
           color: AMBIENT_ORB_COLORS[
             Math.floor(Math.random() * AMBIENT_ORB_COLORS.length)
@@ -258,13 +258,29 @@ function AmbientHeroCanvas() {
         orb.y,
         haloRadius,
       );
-      gradient.addColorStop(0, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.58})`);
-      gradient.addColorStop(0.35, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.32})`);
+      gradient.addColorStop(0, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.68})`);
+      gradient.addColorStop(0.35, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.36})`);
       gradient.addColorStop(0.72, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.1})`);
       gradient.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
       context.fillStyle = gradient;
       context.beginPath();
       context.arc(orb.x, orb.y, haloRadius, 0, Math.PI * 2);
+      context.fill();
+
+      const core = context.createRadialGradient(
+        orb.x - orb.radius * 0.22,
+        orb.y - orb.radius * 0.22,
+        0,
+        orb.x,
+        orb.y,
+        orb.radius,
+      );
+      core.addColorStop(0, `rgba(255, 250, 224, ${alpha * 0.55})`);
+      core.addColorStop(0.58, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.3})`);
+      core.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
+      context.fillStyle = core;
+      context.beginPath();
+      context.arc(orb.x, orb.y, orb.radius, 0, Math.PI * 2);
       context.fill();
     };
 

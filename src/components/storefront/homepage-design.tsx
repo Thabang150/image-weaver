@@ -181,7 +181,7 @@ function AmbientHeroCanvas() {
     const makeOrbs = (): AmbientOrb[] => {
       const count = width < 500 ? 8 : 11;
       return Array.from({ length: count }, () => {
-        const radius = 10 + Math.random() * 9;
+        const radius = 12 + Math.random() * 10;
         let x = radius;
         let y = radius;
         for (let attempt = 0; attempt < 18; attempt += 1) {
@@ -203,7 +203,7 @@ function AmbientHeroCanvas() {
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
           radius,
-          opacity: 0.34 + Math.random() * 0.16,
+          opacity: 0.54 + Math.random() * 0.16,
           phase: Math.random() * Math.PI * 2,
           color: AMBIENT_ORB_COLORS[
             Math.floor(Math.random() * AMBIENT_ORB_COLORS.length)
@@ -249,7 +249,7 @@ function AmbientHeroCanvas() {
       const [red, green, blue] = orb.color;
       const breathe = 0.94 + Math.sin(timestamp * 0.00045 + orb.phase) * 0.06;
       const alpha = orb.opacity * breathe;
-      const haloRadius = orb.radius * 2.8;
+      const haloRadius = orb.radius * 3.1;
       const gradient = context.createRadialGradient(
         orb.x,
         orb.y,
@@ -258,9 +258,9 @@ function AmbientHeroCanvas() {
         orb.y,
         haloRadius,
       );
-      gradient.addColorStop(0, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.68})`);
-      gradient.addColorStop(0.35, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.36})`);
-      gradient.addColorStop(0.72, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.1})`);
+      gradient.addColorStop(0, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.72})`);
+      gradient.addColorStop(0.35, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.4})`);
+      gradient.addColorStop(0.72, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.12})`);
       gradient.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
       context.fillStyle = gradient;
       context.beginPath();
@@ -275,8 +275,8 @@ function AmbientHeroCanvas() {
         orb.y,
         orb.radius,
       );
-      core.addColorStop(0, `rgba(255, 250, 224, ${alpha * 0.55})`);
-      core.addColorStop(0.58, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.3})`);
+      core.addColorStop(0, `rgba(255, 250, 224, ${alpha * 0.62})`);
+      core.addColorStop(0.58, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.42})`);
       core.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
       context.fillStyle = core;
       context.beginPath();

@@ -855,13 +855,6 @@ function ProductDetail({
               Add to cart
             </CartAddButton>
           </div>
-          <aside className="product-detail-consultation" aria-label="Product guidance">
-            <div>
-              <strong>Need help choosing?</strong>
-              <p>Speak to our consultation team if you would like guidance before purchasing.</p>
-            </div>
-            <a href="tel:0611478485">Speak to a Consultant</a>
-          </aside>
           <p className="product-detail-note">
             <Leaf aria-hidden="true" size={16} />
             Product information is provided as published in the catalogue.

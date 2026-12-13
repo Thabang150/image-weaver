@@ -158,14 +158,16 @@ function ProductGalleryImage({
 }) {
   const [hasError, setHasError] = useState(false);
   const [useOriginal, setUseOriginal] = useState(false);
-  const responsiveImage = getResponsiveProductImage(imageUrl, [240, 360, 480], {
+  const responsiveImage = getResponsiveProductImage(imageUrl, [240, 360, 480, 640], {
+    crop: "limit",
     aspectRatio: 1,
   });
+  const imageClassName = `product-detail-image${priority ? " is-primary" : ""}`;
 
   if (hasError) {
     return (
       <div
-        className="product-image-placeholder product-detail-image"
+        className={`product-image-placeholder ${imageClassName}`}
         role="img"
         aria-label={`${productName} image ${index + 1} unavailable`}
       >
@@ -178,9 +180,11 @@ function ProductGalleryImage({
     <img
       src={useOriginal ? imageUrl : responsiveImage?.src ?? imageUrl}
       srcSet={useOriginal ? undefined : responsiveImage?.srcSet}
-      sizes="(max-width: 760px) calc(100vw - 64px), 240px"
+      sizes={priority
+        ? "(max-width: 820px) calc(100vw - 64px), 50vw"
+        : "(max-width: 820px) calc((100vw - 76px) / 2), 25vw"}
       alt={`${productName} image ${index + 1}`}
-      className="product-detail-image"
+      className={imageClassName}
       width={480}
       height={480}
       loading={priority ? "eager" : "lazy"}
@@ -737,6 +741,7 @@ function CatalogueFilters({
           type="button"
           className="shop-more"
           aria-expanded={showMore}
+          data-active={filters.minPrice || filters.maxPrice ? "true" : "false"}
           onClick={() => setShowMore((open) => !open)}
         >
           <SlidersHorizontal aria-hidden="true" /> Price
@@ -812,49 +817,65 @@ function ProductDetail({
         </div>
       ) : product ? (
         <article className="product-detail">
-          <div className="product-gallery" aria-label={`${product.name} images`}>
-            {getProductGallery(product).length > 0 ? (
-              getProductGallery(product).map((imageUrl, index) => (
-                <ProductGalleryImage
-                  key={`${product.id}-${imageUrl}`}
-                  productName={product.name}
-                  imageUrl={imageUrl}
-                  priority={imageUrl === getPrimaryImageUrl(product)}
-                  index={index}
-                />
-              ))
-            ) : (
-              <div
-                className="product-image-placeholder product-detail-placeholder"
-                role="img"
-                aria-label={`${product.name} image unavailable`}
-              >
-                <span>Image unavailable</span>
+          <div className="product-detail-main">
+            <div className="product-detail-gallery-column">
+              <div className="product-gallery" aria-label={`${product.name} images`}>
+                {getProductGallery(product).length > 0 ? (
+                  getProductGallery(product).map((imageUrl, index) => (
+                    <ProductGalleryImage
+                      key={`${product.id}-${imageUrl}`}
+                      productName={product.name}
+                      imageUrl={imageUrl}
+                      priority={imageUrl === getPrimaryImageUrl(product)}
+                      index={index}
+                    />
+                  ))
+                ) : (
+                  <div
+                    className="product-image-placeholder product-detail-placeholder"
+                    role="img"
+                    aria-label={`${product.name} image unavailable`}
+                  >
+                    <span>Image unavailable</span>
+                  </div>
+                )}
               </div>
-            )}
+            </div>
+            <div className="product-detail-information">
+              <span className="product-category">{product.category.name}</span>
+              <h2 id="catalogue-title" className="section-title product-detail-title mt-3">
+                {product.name}
+              </h2>
+              {product.shortDescription && product.shortDescription !== product.description ? (
+                <p className="product-detail-summary">{product.shortDescription}</p>
+              ) : null}
+              <div className="product-detail-purchase">
+                <ProductPrice product={product} className="product-detail-price" />
+                <ProductStockNotice product={product} />
+                {product.packaging ? (
+                  <p className="product-packaging">
+                    {product.packaging.amount}{" "}
+                    {product.packaging.unit}
+                  </p>
+                ) : null}
+                <div className="product-detail-actions">
+                  <CartAddButton
+                    product={getCartProduct(product)}
+                    quantity={1}
+                    disabled={sellingPriceCents === undefined}
+                  >
+                    Add to cart
+                  </CartAddButton>
+                </div>
+              </div>
+            </div>
           </div>
-          <span className="product-category">{product.category.name}</span>
-          <h2 id="catalogue-title" className="section-title mt-3">
-            {product.name}
-          </h2>
-          <p className="product-detail-description">{product.description}</p>
-          <ProductStockNotice product={product} />
-          <ProductPrice product={product} className="product-detail-price" />
-          {product.packaging ? (
-            <p className="product-packaging">
-              {product.packaging.amount}{" "}
-              {product.packaging.unit}
-            </p>
-          ) : null}
-          <div className="product-detail-actions">
-            <CartAddButton
-              product={getCartProduct(product)}
-              quantity={1}
-              disabled={sellingPriceCents === undefined}
-            >
-              Add to cart
-            </CartAddButton>
-          </div>
+          <section className="product-detail-description-section" aria-labelledby="product-description-title">
+            <h3 id="product-description-title" className="product-detail-section-title">
+              Product description
+            </h3>
+            <p className="product-detail-description">{product.description}</p>
+          </section>
           <p className="product-detail-note">
             <Leaf aria-hidden="true" size={16} />
             Product information is provided as published in the catalogue.

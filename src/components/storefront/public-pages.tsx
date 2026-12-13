@@ -331,7 +331,7 @@ export function ContactPage({
             Speak with us about wellness products, understanding product options or general
             consultation enquiries.
           </p>
-          <a className="hw-contact-phone" href={CONSULTATION_PHONE}>061 147 8485</a>
+          <a className="hw-contact-phone hw-consultation-cta" href={CONSULTATION_PHONE}>061 147 8485</a>
           <a className="hw-public-button hw-public-button-primary hw-consultation-cta" href={CONSULTATION_PHONE}>
             Speak to a wellness advisor <ArrowRight aria-hidden="true" size={17} />
           </a>

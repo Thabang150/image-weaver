@@ -355,7 +355,7 @@ function SiteFrame({
                 <h2 className="preview-footer-heading" id="preview-footer-contact-title">Get in Touch</h2>
                 <div className="preview-footer-contact-group">
                   <h3>Consultations</h3>
-                  <a href="tel:0611478485">061 147 8485</a>
+                  <a className="hw-consultation-cta" href="tel:0611478485">061 147 8485</a>
                 </div>
                 <div className="preview-footer-contact-group">
                   <h3>General Enquiries &amp; Technical Support</h3>

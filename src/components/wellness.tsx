@@ -43,7 +43,7 @@ export function ContactActions({ consultation = false }: { consultation?: boolea
           <Mail size={14} strokeWidth={1.8} /> Email
         </a>
       )}
-      <a className="contact-link" href={phoneHref}>
+      <a className={consultation ? "contact-link hw-consultation-cta" : "contact-link"} href={phoneHref}>
         <Phone size={14} strokeWidth={1.8} /> {phoneLabel}
       </a>
     </div>

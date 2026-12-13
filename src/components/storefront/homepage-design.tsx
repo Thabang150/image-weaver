@@ -179,7 +179,7 @@ function AmbientHeroCanvas() {
     let orbs: AmbientOrb[] = [];
 
     const makeOrbs = (): AmbientOrb[] => {
-      const count = width < 500 ? 7 : 10;
+      const count = width < 500 ? 8 : 11;
       return Array.from({ length: count }, () => {
         const radius = 10 + Math.random() * 9;
         let x = radius;
@@ -203,7 +203,7 @@ function AmbientHeroCanvas() {
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
           radius,
-          opacity: 0.18 + Math.random() * 0.17,
+          opacity: 0.22 + Math.random() * 0.18,
           phase: Math.random() * Math.PI * 2,
           color: AMBIENT_ORB_COLORS[
             Math.floor(Math.random() * AMBIENT_ORB_COLORS.length)
@@ -258,9 +258,9 @@ function AmbientHeroCanvas() {
         orb.y,
         haloRadius,
       );
-      gradient.addColorStop(0, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.48})`);
-      gradient.addColorStop(0.35, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.24})`);
-      gradient.addColorStop(0.72, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.07})`);
+      gradient.addColorStop(0, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.58})`);
+      gradient.addColorStop(0.35, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.32})`);
+      gradient.addColorStop(0.72, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.1})`);
       gradient.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
       context.fillStyle = gradient;
       context.beginPath();
@@ -760,7 +760,7 @@ function InformationSection({
               <h3>Not sure what to choose?</h3>
               <p>Call for personal product advice and wellness guidance.</p>
             </div>
-            <a href={CONSULTATION_PHONE} aria-label="Call a consultant">
+            <a className="hw-consultation-cta" href={CONSULTATION_PHONE} aria-label="Call a consultant">
               <ArrowUpRight aria-hidden="true" size={18} />
             </a>
           </div>
@@ -813,7 +813,7 @@ function FinalCTA({
           </div>
           <div className="hw-final-number">
             <span>Call us directly</span>
-            <a href={CONSULTATION_PHONE}>061 147 8485</a>
+            <a className="hw-consultation-cta" href={CONSULTATION_PHONE}>061 147 8485</a>
             <span className="hw-final-number-line" aria-hidden="true" />
             <Leaf className="hw-final-leaf" aria-hidden="true" size={42} />
           </div>
@@ -851,7 +851,7 @@ function FloatingHelp() {
             <div>
               <h3>Wellness Guidance</h3>
               <p>Unsure what to choose? Need product advice or personal guidance?</p>
-              <a href={CONSULTATION_PHONE}>Call 061 147 8485</a>
+              <a className="hw-consultation-cta" href={CONSULTATION_PHONE}>Call 061 147 8485</a>
             </div>
           </div>
           <div className="hw-help-option">

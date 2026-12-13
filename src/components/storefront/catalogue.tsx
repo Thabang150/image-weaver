@@ -343,8 +343,7 @@ function ShopProductCard({
       <button
         type="button"
         className="shop-card-media"
-        tabIndex={-1}
-        aria-hidden="true"
+        aria-label={`View details for ${product.name}`}
         onClick={() => onSelectProduct(product.slug)}
       >
         <ProductImage
@@ -449,7 +448,12 @@ function ProductListing({
         <div className="shop-hero-actions">
           <Button
             className="shop-hero-cta"
-            onClick={() => document.getElementById("catalogue-title")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            onClick={() => {
+              const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+                ? "auto"
+                : "smooth";
+              document.getElementById("catalogue-title")?.scrollIntoView({ behavior, block: "start" });
+            }}
           >
             Shop the catalogue <ArrowRight aria-hidden="true" />
           </Button>
@@ -819,7 +823,11 @@ function ProductDetail({
         <article className="product-detail">
           <div className="product-detail-main">
             <div className="product-detail-gallery-column">
-              <div className="product-gallery" aria-label={`${product.name} images`}>
+              <div
+                className="product-gallery"
+                role="group"
+                aria-label={`${product.name} images`}
+              >
                 {getProductGallery(product).length > 0 ? (
                   getProductGallery(product).map((imageUrl, index) => (
                     <ProductGalleryImage

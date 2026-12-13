@@ -6042,3 +6042,42 @@ body {
     min-width: 0;
   }
 }
+
+.healthyways-preview-scope .hw-shop-site .shop-search input,
+.healthyways-preview-scope .hw-shop-site .shop-select select,
+.healthyways-preview-scope .hw-shop-site .shop-filters-more input,
+.healthyways-preview-scope .hw-shop-site .shop-more,
+.healthyways-preview-scope .hw-shop-site .catalogue-pagination > button,
+.healthyways-preview-scope .hw-shop-site .shop-card-details {
+  border-color: var(--hw-muted);
+}
+.healthyways-preview-scope .hw-shop-site :is(input)::placeholder {
+  color: var(--hw-muted);
+  opacity: 1;
+}
+.healthyways-preview-scope .hw-shop-site .shop-card-media:focus-visible {
+  outline: 3px solid var(--hw-deep);
+  outline-offset: -4px;
+}
+.healthyways-preview-scope .hw-shop-site .shop-card-title,
+.healthyways-preview-scope .hw-shop-site .shop-card-summary,
+.healthyways-preview-scope .hw-shop-site .product-packaging,
+.healthyways-preview-scope .hw-shop-site .product-detail-title,
+.healthyways-preview-scope .hw-shop-site .product-detail-summary,
+.healthyways-preview-scope .hw-shop-site .product-detail-description {
+  overflow-wrap: anywhere;
+}
+.healthyways-preview-scope .hw-shop-site .shop-toolbar,
+.healthyways-preview-scope .hw-shop-site .active-filters {
+  min-width: 0;
+}
+.healthyways-preview-scope .hw-shop-site .filter-chip {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .healthyways-preview-scope .hw-shop-site .active-filters {
+    width: 100%;
+  }
+}

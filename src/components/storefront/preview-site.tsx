@@ -199,12 +199,14 @@ function SiteFrame({
   onLogout,
   logoutBusy,
   onNavigate,
+  view,
 }: {
   children: ReactNode;
   user: PublicUser | undefined;
   onLogout: () => void;
   logoutBusy: boolean;
   onNavigate: (view: PreviewView, returnTo?: "cart" | "account" | "admin") => void;
+  view: PreviewView;
 }) {
   const isAdmin = user ? isAdminUser(user) : false;
   const cart = useOptionalCart();
@@ -237,6 +239,7 @@ function SiteFrame({
             <button type="button" onClick={() => navigateFromHeader("journal")}>Discover</button>
             <button type="button" onClick={() => navigateFromHeader("about")}>Our Story</button>
             <button type="button" onClick={() => navigateFromHeader("contact")}>Contact</button>
+            <a className="preview-nav-consultation" href="tel:0611478485">Consultation</a>
           </nav>
           <div className="preview-account-actions">
             <button
@@ -295,6 +298,12 @@ function SiteFrame({
           </button>
         </div>
       </header>
+      {!["cart", "checkout", "payment-return", "payment-cancel", "login", "customer-login", "register", "admin-login", "admin-register", "admin-forgot-password", "verify-email", "forgot-password", "reset-password", "admin"].includes(view) ? (
+        <a className="preview-mobile-consultation" href="tel:0611478485" aria-label="Call for consultation at 061 147 8485">
+          <span>Call for Consultation</span>
+          <strong>061 147 8485</strong>
+        </a>
+      ) : null}
       {children}
       <footer className="preview-footer">
         <div className="preview-footer-inner">
@@ -687,6 +696,7 @@ export function PreviewSite({
           onLogout={() => void logout()}
           logoutBusy={logoutBusy}
           onNavigate={navigatePreview}
+          view={view}
         >
           {sessionQuery.isError ? (
             <div className="mx-auto max-w-7xl px-5 pt-4">
@@ -892,20 +902,18 @@ function PreviewHome({
       getSellingPriceCents(product) !== undefined
     )
     .slice(0, 4) ?? [];
-  const [selectedGoal, setSelectedGoal] = useState("Everyday wellness");
+  const [selectedGoal, setSelectedGoal] = useState("Daily Wellness");
   const goals = [
-    "Calm",
-    "Focus",
-    "Everyday wellness",
-    "Vitality",
-    "Rest & recovery",
+    "Daily Wellness",
+    "Rest & Relaxation",
+    "Skin & Beauty",
+    "Herbal Support",
   ];
   const goalDescriptions: Record<string, string> = {
-    Calm: "A quiet moment can begin with a slower breath, a simple ritual or a little more room in the day.",
-    Focus: "Explore practical ways to shape a more intentional space for the task in front of you.",
-    "Everyday wellness": "Build from the basics that fit your life: nourishment, movement, rest and connection.",
-    Vitality: "Consider the everyday routines that help you feel engaged with the things that matter.",
-    "Rest & recovery": "Make space for rest as part of a balanced routine, and seek qualified advice when needed.",
+    "Daily Wellness": "Explore everyday essentials and read the product information to find items that fit your routine.",
+    "Rest & Relaxation": "Browse products that may fit a considered evening routine or quieter moment.",
+    "Skin & Beauty": "Explore clearly labelled skin and beauty products and compare their published ingredients.",
+    "Herbal Support": "Discover products featuring familiar botanicals and review their labels and directions.",
   };
   const ingredients = [
     {
@@ -947,18 +955,19 @@ function PreviewHome({
         />
         <div className="preview-home-hero-shade" aria-hidden="true" />
         <div className="preview-home-hero-content">
-          <p className="preview-home-eyebrow">Healthy Ways SA · 20 years of business experience</p>
-          <h1 id="preview-home-title">Your Wellness Journey Starts With the Right Support.</h1>
+          <p className="preview-home-eyebrow">20 YEARS OF EXPERIENCE</p>
+          <h1 id="preview-home-title">Your Wellness Journey Starts With the Right Guidance.</h1>
           <p className="preview-home-hero-copy">
-            Discover thoughtfully selected wellness products and get guidance from a business with 20 years of experience.
+            Discover wellness products and get guidance from a team with 20 years of experience helping customers navigate their wellness journeys.
           </p>
           <div className="preview-home-actions">
-            <Button onClick={() => onNavigate("shop")}>
+            <a className="preview-home-consultation-link" href="tel:0611478485">
+              <span>Speak to a Consultant</span>
+              <strong>061 147 8485</strong>
+            </a>
+            <Button onClick={() => onNavigate("shop")} variant="outline">
               Explore Products <ArrowRight aria-hidden="true" />
             </Button>
-            <a className="preview-home-text-link preview-home-consultation-link" href="tel:0611478485">
-              Speak to Our Consultation Team
-            </a>
           </div>
           <button
             type="button"
@@ -980,11 +989,10 @@ function PreviewHome({
 
       <section className="preview-home-goals preview-reveal" aria-labelledby="preview-goals-title">
         <div className="preview-home-section-heading">
-          <p className="preview-section-kicker">A place to begin</p>
-          <h2 id="preview-goals-title">How would you like to feel?</h2>
+          <p className="preview-section-kicker">Shop by Wellness Goal</p>
+          <h2 id="preview-goals-title">Find a place to begin.</h2>
           <p>
-            Explore the routines and questions that matter to you. These themes are for discovery,
-            not product recommendations or promises of an outcome.
+            Explore the catalogue by a general area of interest. Product suitability and options vary.
           </p>
         </div>
         <div className="preview-home-goal-list" role="group" aria-label="Choose a wellbeing theme">
@@ -994,7 +1002,10 @@ function PreviewHome({
               type="button"
               key={goal}
               aria-pressed={selectedGoal === goal}
-              onClick={() => setSelectedGoal(goal)}
+              onClick={() => {
+                setSelectedGoal(goal);
+                onNavigate("shop");
+              }}
             >
               <span className="preview-home-goal-number">0{index + 1}</span>
               <span className="preview-home-goal-label">{goal}</span>
@@ -1005,6 +1016,22 @@ function PreviewHome({
         <div className="preview-home-goal-note" aria-live="polite" key={selectedGoal}>
           <span className="preview-home-note-index">A note on {selectedGoal.toLowerCase()}</span>
           <p>{goalDescriptions[selectedGoal]}</p>
+        </div>
+      </section>
+
+      <section className="preview-home-consultation preview-reveal" aria-labelledby="preview-consultation-title">
+        <div>
+          <p className="preview-section-kicker">Personal product guidance</p>
+          <h2 id="preview-consultation-title">Not Sure Where to Start?</h2>
+        </div>
+        <div className="preview-home-consultation-copy">
+          <p>
+            Choosing wellness products can feel overwhelming. Speak to our consultation team for guidance on exploring the products that may suit your needs.
+          </p>
+          <strong>061 147 8485</strong>
+          <a className="preview-home-consultation-cta" href="tel:0611478485">
+            Call Our Consultation Team
+          </a>
         </div>
       </section>
 
@@ -1076,22 +1103,6 @@ function PreviewHome({
         )}
       </section>
 
-      <section className="preview-home-consultation preview-reveal" aria-labelledby="preview-consultation-title">
-        <div>
-          <p className="preview-section-kicker">Personal product guidance</p>
-          <h2 id="preview-consultation-title">Not Sure Where to Start?</h2>
-        </div>
-        <div className="preview-home-consultation-copy">
-          <p>
-            Choosing wellness products can feel overwhelming. Speak to our consultation team for guidance on finding products that suit your needs.
-          </p>
-          <strong>061 147 8485</strong>
-          <a className="preview-home-consultation-cta" href="tel:0611478485">
-            Call Our Consultation Team
-          </a>
-        </div>
-      </section>
-
       <section className="preview-home-ingredients preview-reveal" id="preview-ingredients" aria-labelledby="preview-ingredients-title">
         <div className="preview-home-ingredient-intro">
           <p className="preview-section-kicker">The language of ingredients</p>
@@ -1154,17 +1165,14 @@ function PreviewHome({
       </section>
 
       <section className="preview-home-community preview-reveal" aria-labelledby="preview-community-title">
-        <p className="preview-section-kicker">Keep discovering</p>
-        <h2 id="preview-community-title">Wellness is personal. Learning can be shared.</h2>
+        <p className="preview-section-kicker">Take the next step</p>
+        <h2 id="preview-community-title">Ready to Take the Next Step?</h2>
         <p>
-          Find practical notes on mindful routines, reading product labels and knowing when to ask
-          for qualified advice.
+          Speak to our team for guidance or explore our wellness range.
         </p>
         <div className="preview-home-community-actions">
-          <Button onClick={() => onNavigate("journal")}>Explore Discover <ArrowRight aria-hidden="true" /></Button>
-          <button type="button" className="preview-home-text-link" onClick={() => onNavigate("consultation")}>
-            Speak to the consultation team
-          </button>
+          <a className="preview-home-consultation-cta" href="tel:0611478485">Speak to a Consultant</a>
+          <Button onClick={() => onNavigate("shop")} variant="outline">Explore Products <ArrowRight aria-hidden="true" /></Button>
         </div>
       </section>
     </main>
@@ -1193,7 +1201,7 @@ const publicPageCopy: Record<Exclude<PreviewView, "shop" | "home" | "login" | "c
     intro: "Use the route below that best matches what you need help with.",
     sections: [
       { title: "Consultations & Product Guidance", copy: "Need help choosing products or looking for guidance? Contact our consultation team directly." },
-      { title: "General Enquiries & Customer Support", copy: "For order assistance, payment queries, delivery questions, account problems, technical support, or anything unrelated to consultations." },
+      { title: "General Enquiries & Technical Support", copy: "For order assistance, payment queries, delivery questions, account problems, website and technical support, or other general enquiries." },
       { title: "Choose clearly", copy: "Consultation and product guidance use 061 147 8485. General support uses info@healtywayssa.co.za or 079 687 1118." },
     ],
   },
@@ -1290,8 +1298,8 @@ function PublicPage({ view, onNavigate }: { view: keyof typeof publicPageCopy; o
           </article>
           <article className="preview-contact-card preview-contact-support">
             <p className="preview-section-kicker">Customer support</p>
-            <h2>General Enquiries &amp; Customer Support</h2>
-            <p>For order assistance, payment queries, delivery questions, account problems, technical support, or anything unrelated to consultations.</p>
+            <h2>General Enquiries &amp; Technical Support</h2>
+            <p>For order assistance, payment queries, delivery questions, account problems, website and technical support, or other general enquiries.</p>
             <a className="preview-contact-email" href="mailto:info@healtywayssa.co.za">info@healtywayssa.co.za</a>
             <strong>079 687 1118</strong>
             <div className="preview-contact-actions">

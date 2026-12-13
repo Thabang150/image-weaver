@@ -4922,6 +4922,128 @@ body {
   background: transparent;
   color: #344538;
 }
+
+.healthyways-preview-scope .preview-nav-consultation {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  border-bottom: 1px solid #344538;
+  color: #344538;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.healthyways-preview-scope .preview-home-consultation-link {
+  display: inline-flex;
+  min-height: 54px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #fff;
+  background: #344538;
+  padding: 7px 22px;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-decoration: none;
+}
+
+.healthyways-preview-scope .preview-home-consultation-link strong {
+  margin-top: 2px;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.healthyways-preview-scope .preview-mobile-consultation {
+  display: none;
+}
+
+.healthyways-preview-scope .product-detail-consultation {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 20px;
+  border-top: 1px solid #dde2d7;
+  padding-top: 18px;
+}
+
+.healthyways-preview-scope .product-detail-consultation strong {
+  display: block;
+  color: #344538;
+  font-size: 14px;
+}
+
+.healthyways-preview-scope .product-detail-consultation p {
+  max-width: 360px;
+  margin: 4px 0 0;
+  color: #657061;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.healthyways-preview-scope .product-detail-consultation a {
+  flex: 0 0 auto;
+  border-bottom: 1px solid #344538;
+  color: #344538;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+@media (max-width: 1040px) {
+  .healthyways-preview-scope .preview-nav-consultation {
+    min-height: 50px;
+    width: 100%;
+    border-bottom: 1px solid #e1e4dc;
+  }
+}
+
+@media (max-width: 680px) {
+  .healthyways-preview-scope .preview-mobile-consultation {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 45;
+    display: flex;
+    min-height: calc(58px + env(safe-area-inset-bottom));
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid rgb(255 255 255 / 30%);
+    background: #344538;
+    padding: 8px 18px calc(8px + env(safe-area-inset-bottom));
+    color: #fff;
+    text-decoration: none;
+  }
+  .healthyways-preview-scope .preview-mobile-consultation span {
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .healthyways-preview-scope .preview-mobile-consultation strong {
+    font-size: 14px;
+  }
+  .healthyways-preview-scope .fixed.bottom-5.right-5 {
+    display: none;
+  }
+  .healthyways-preview-scope .product-detail-consultation {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .healthyways-preview-scope .product-detail-consultation a {
+    min-height: 44px;
+    align-content: center;
+  }
+  .healthyways-preview-scope:has(.preview-mobile-consultation) {
+    padding-bottom: calc(58px + env(safe-area-inset-bottom));
+  }
+}
 @media (max-width: 680px) {
   .healthyways-preview-scope .preview-home-trust {
     grid-template-columns: 1fr;

@@ -124,7 +124,7 @@ export function DiscoverPage({
             >
               Explore the Shop <ArrowRight aria-hidden="true" size={17} />
             </Button>
-            <a className="hw-public-button hw-public-button-secondary" href={CONSULTATION_PHONE}>
+            <a className="hw-public-button hw-public-button-secondary hw-consultation-cta" href={CONSULTATION_PHONE}>
               Speak to a consultant
             </a>
           </div>
@@ -273,7 +273,7 @@ export function DiscoverPage({
           <h2 id="hw-guidance-title">Prefer to talk it through?</h2>
           <p>Speak to us about your wellness goals and the product information you would like to understand.</p>
         </div>
-        <a className="hw-public-button hw-public-button-light" href={CONSULTATION_PHONE}>
+        <a className="hw-public-button hw-public-button-light hw-consultation-cta" href={CONSULTATION_PHONE}>
           Call 061 147 8485 <ArrowUpRight aria-hidden="true" size={17} />
         </a>
       </section>
@@ -332,7 +332,7 @@ export function ContactPage({
             consultation enquiries.
           </p>
           <a className="hw-contact-phone" href={CONSULTATION_PHONE}>061 147 8485</a>
-          <a className="hw-public-button hw-public-button-primary" href={CONSULTATION_PHONE}>
+          <a className="hw-public-button hw-public-button-primary hw-consultation-cta" href={CONSULTATION_PHONE}>
             Speak to a wellness advisor <ArrowRight aria-hidden="true" size={17} />
           </a>
         </article>

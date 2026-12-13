@@ -302,10 +302,24 @@
 
 .hw-hero-visual {
   position: relative;
+  isolation: isolate;
   min-height: 480px;
   aspect-ratio: 1.09;
   border-radius: 28px;
   background: oklch(0.91 0.02 99);
+}
+
+.hw-hero-visual::after {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    radial-gradient(circle at 22% 26%, oklch(0.91 0.19 126 / 0.16), transparent 25%),
+    radial-gradient(circle at 80% 76%, oklch(0.94 0.045 82 / 0.18), transparent 28%);
+  content: "";
+  mix-blend-mode: screen;
+  pointer-events: none;
 }
 
 .hw-hero-image {
@@ -314,13 +328,27 @@
   height: 100%;
   position: absolute;
   inset: 0;
+  z-index: 0;
   border-radius: inherit;
   object-fit: cover;
   object-position: 64% center;
 }
 
+.hw-ambient-canvas {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+
 .hw-image-note {
   position: absolute;
+  z-index: 3;
   right: auto;
   bottom: 26px;
   left: -28px;
@@ -365,6 +393,7 @@
 
 .hw-visual-caption {
   position: absolute;
+  z-index: 3;
   right: 20px;
   bottom: 17px;
   color: oklch(1 0 0 / 0.95);
@@ -951,6 +980,68 @@
 .hw-button-lime {
   background: var(--hw-lime);
   color: var(--hw-ink) !important;
+}
+
+.healthyways-preview-scope .hw-consultation-cta {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--hw-radius-pill);
+  animation: hw-consultation-glow 6.4s ease-in-out infinite;
+  transition:
+    transform var(--hw-motion-fast),
+    background-color var(--hw-motion-fast),
+    box-shadow var(--hw-motion-fast),
+    filter var(--hw-motion-fast);
+}
+
+.healthyways-preview-scope .hw-consultation-cta::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    112deg,
+    transparent 0%,
+    transparent 40%,
+    oklch(1 0 0 / 0.26) 49%,
+    oklch(1 0 0 / 0.1) 54%,
+    transparent 66%,
+    transparent 100%
+  );
+  background-position: 145% 0;
+  background-size: 240% 100%;
+  animation: hw-consultation-shine 8.2s ease-in-out infinite;
+  content: "";
+  pointer-events: none;
+}
+
+.healthyways-preview-scope .hw-consultation-cta:hover {
+  filter: drop-shadow(0 5px 12px oklch(0.29 0.035 148 / 0.24));
+}
+
+@keyframes hw-consultation-glow {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 0 oklch(0.72 0.14 126 / 0.14),
+      0 0 12px oklch(0.72 0.14 126 / 0.16);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px oklch(0.72 0.14 126 / 0.14),
+      0 0 23px oklch(0.72 0.14 126 / 0.27);
+  }
+}
+
+@keyframes hw-consultation-shine {
+  0%,
+  12% {
+    background-position: 145% 0;
+  }
+  30%,
+  100% {
+    background-position: -85% 0;
+  }
 }
 
 .hw-final-shop-link {
@@ -1563,6 +1654,19 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .healthyways-preview-scope .hw-consultation-cta {
+    animation: none !important;
+    box-shadow:
+      0 0 0 2px oklch(0.72 0.14 126 / 0.12),
+      0 0 16px oklch(0.72 0.14 126 / 0.2);
+    filter: none;
+  }
+
+  .healthyways-preview-scope .hw-consultation-cta::after {
+    background: none;
+    animation: none !important;
   }
 }
 

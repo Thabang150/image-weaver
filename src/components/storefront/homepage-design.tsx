@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDownRight,
   ArrowRight,
@@ -94,7 +94,7 @@ function HeroSection({
           choose with confidence. We’ve been here for 20 years.
         </p>
         <div className="hw-hero-actions">
-          <a className="hw-button hw-button-primary" href={CONSULTATION_PHONE}>
+          <a className="hw-button hw-button-primary hw-consultation-cta" href={CONSULTATION_PHONE}>
             Speak to a Consultant
             <ArrowUpRight aria-hidden="true" size={18} />
           </a>
@@ -126,6 +126,7 @@ function HeroSection({
           height={1080}
           fetchPriority="high"
         />
+        <AmbientHeroCanvas />
         <div className="hw-image-note">
           <span className="hw-image-note-icon" aria-hidden="true">
             <Leaf size={18} />
@@ -139,6 +140,261 @@ function HeroSection({
       </div>
     </section>
   );
+}
+
+interface AmbientOrb {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  opacity: number;
+  phase: number;
+  color: readonly [number, number, number];
+}
+
+const AMBIENT_ORB_COLORS: ReadonlyArray<readonly [number, number, number]> = [
+  [181, 211, 135],
+  [217, 232, 153],
+  [250, 231, 189],
+  [239, 242, 217],
+];
+
+function AmbientHeroCanvas() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const context = canvas?.getContext("2d");
+    if (!canvas || !context) return;
+
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reducedMotion = motionQuery.matches;
+    let isVisible = false;
+    let animationFrame: number | undefined;
+    let lastFrameTime = 0;
+    let width = 0;
+    let height = 0;
+    let pixelRatio = 1;
+    let orbs: AmbientOrb[] = [];
+
+    const makeOrbs = (): AmbientOrb[] => {
+      const count = width < 500 ? 7 : 10;
+      return Array.from({ length: count }, () => {
+        const radius = 10 + Math.random() * 9;
+        let x = radius;
+        let y = radius;
+        for (let attempt = 0; attempt < 18; attempt += 1) {
+          x = radius + Math.random() * Math.max(0, width - radius * 2);
+          y = radius + Math.random() * Math.max(0, height - radius * 2);
+          const spaced = orbs.every((orb) => {
+            const dx = x - orb.x;
+            const dy = y - orb.y;
+            const minimumDistance = radius + orb.radius + 10;
+            return dx * dx + dy * dy >= minimumDistance * minimumDistance;
+          });
+          if (spaced) break;
+        }
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 5 + Math.random() * 8;
+        return {
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          radius,
+          opacity: 0.18 + Math.random() * 0.17,
+          phase: Math.random() * Math.PI * 2,
+          color: AMBIENT_ORB_COLORS[
+            Math.floor(Math.random() * AMBIENT_ORB_COLORS.length)
+          ]!,
+        };
+      });
+    };
+
+    const clearCanvas = () => {
+      context.clearRect(0, 0, width, height);
+    };
+
+    const resizeCanvas = () => {
+      const bounds = canvas.getBoundingClientRect();
+      if (bounds.width <= 0 || bounds.height <= 0) return;
+
+      const previousWidth = width;
+      const previousHeight = height;
+      width = bounds.width;
+      height = bounds.height;
+      pixelRatio = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.round(width * pixelRatio);
+      canvas.height = Math.round(height * pixelRatio);
+      context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+
+      if (orbs.length === 0 || previousWidth === 0 || previousHeight === 0) {
+        orbs = makeOrbs();
+      } else {
+        const scaleX = width / previousWidth;
+        const scaleY = height / previousHeight;
+        for (const orb of orbs) {
+          orb.x *= scaleX;
+          orb.y *= scaleY;
+          orb.x = Math.max(orb.radius, Math.min(width - orb.radius, orb.x));
+          orb.y = Math.max(orb.radius, Math.min(height - orb.radius, orb.y));
+        }
+      }
+      clearCanvas();
+      startAnimation();
+    };
+
+    const drawOrb = (orb: AmbientOrb, timestamp: number) => {
+      const [red, green, blue] = orb.color;
+      const breathe = 0.94 + Math.sin(timestamp * 0.00045 + orb.phase) * 0.06;
+      const alpha = orb.opacity * breathe;
+      const haloRadius = orb.radius * 2.8;
+      const gradient = context.createRadialGradient(
+        orb.x,
+        orb.y,
+        0,
+        orb.x,
+        orb.y,
+        haloRadius,
+      );
+      gradient.addColorStop(0, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.48})`);
+      gradient.addColorStop(0.35, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.24})`);
+      gradient.addColorStop(0.72, `rgba(${red}, ${green}, ${blue}, ${alpha * 0.07})`);
+      gradient.addColorStop(1, `rgba(${red}, ${green}, ${blue}, 0)`);
+      context.fillStyle = gradient;
+      context.beginPath();
+      context.arc(orb.x, orb.y, haloRadius, 0, Math.PI * 2);
+      context.fill();
+    };
+
+    const animate = (timestamp: number) => {
+      if (!isVisible || reducedMotion || document.hidden) {
+        animationFrame = undefined;
+        return;
+      }
+
+      const delta = lastFrameTime === 0
+        ? 0
+        : Math.min((timestamp - lastFrameTime) / 1000, 0.05);
+      lastFrameTime = timestamp;
+      clearCanvas();
+
+      for (const orb of orbs) {
+        orb.x += orb.vx * delta;
+        orb.y += orb.vy * delta;
+        if (orb.x < orb.radius || orb.x > width - orb.radius) {
+          orb.x = Math.max(orb.radius, Math.min(width - orb.radius, orb.x));
+          orb.vx *= -1;
+        }
+        if (orb.y < orb.radius || orb.y > height - orb.radius) {
+          orb.y = Math.max(orb.radius, Math.min(height - orb.radius, orb.y));
+          orb.vy *= -1;
+        }
+      }
+
+      for (let first = 0; first < orbs.length; first += 1) {
+        const orb = orbs[first]!;
+        for (let second = first + 1; second < orbs.length; second += 1) {
+          const other = orbs[second]!;
+          const dx = other.x - orb.x;
+          const dy = other.y - orb.y;
+          const minimumDistance = orb.radius + other.radius;
+          const distanceSquared = dx * dx + dy * dy;
+          if (distanceSquared >= minimumDistance * minimumDistance) continue;
+
+          const distance = Math.sqrt(distanceSquared) || 0.001;
+          const normalX = dx / distance;
+          const normalY = dy / distance;
+          const overlap = (minimumDistance - distance) / 2;
+          orb.x -= normalX * overlap;
+          orb.y -= normalY * overlap;
+          other.x += normalX * overlap;
+          other.y += normalY * overlap;
+
+          const closingSpeed =
+            (orb.vx - other.vx) * normalX +
+            (orb.vy - other.vy) * normalY;
+          if (closingSpeed > 0) {
+            orb.vx -= closingSpeed * normalX;
+            orb.vy -= closingSpeed * normalY;
+            other.vx += closingSpeed * normalX;
+            other.vy += closingSpeed * normalY;
+          }
+        }
+      }
+
+      for (const orb of orbs) drawOrb(orb, timestamp);
+      animationFrame = requestAnimationFrame(animate);
+    };
+
+    function startAnimation() {
+      if (
+        animationFrame === undefined &&
+        isVisible &&
+        !reducedMotion &&
+        !document.hidden
+      ) {
+        lastFrameTime = 0;
+        animationFrame = requestAnimationFrame(animate);
+      }
+    }
+
+    const stopAnimation = () => {
+      if (animationFrame !== undefined) {
+        cancelAnimationFrame(animationFrame);
+        animationFrame = undefined;
+      }
+      lastFrameTime = 0;
+    };
+
+    const onMotionChange = (event: MediaQueryListEvent) => {
+      reducedMotion = event.matches;
+      if (reducedMotion) {
+        stopAnimation();
+        clearCanvas();
+      } else {
+        startAnimation();
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) stopAnimation();
+      else startAnimation();
+    };
+
+    resizeCanvas();
+    const resizeObserver = typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver(resizeCanvas);
+    resizeObserver?.observe(canvas);
+
+    const intersectionObserver = typeof IntersectionObserver === "undefined"
+      ? undefined
+      : new IntersectionObserver(([entry]) => {
+          isVisible = entry?.isIntersecting === true;
+          if (isVisible) startAnimation();
+          else stopAnimation();
+        });
+    intersectionObserver?.observe(canvas);
+    if (!intersectionObserver) isVisible = true;
+
+    window.addEventListener("resize", resizeCanvas);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    motionQuery.addEventListener("change", onMotionChange);
+    startAnimation();
+
+    return () => {
+      stopAnimation();
+      resizeObserver?.disconnect();
+      intersectionObserver?.disconnect();
+      window.removeEventListener("resize", resizeCanvas);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      motionQuery.removeEventListener("change", onMotionChange);
+    };
+  }, []);
+
+  return <canvas ref={canvasRef} className="hw-ambient-canvas" aria-hidden="true" />;
 }
 
 function PathSelector({
@@ -167,7 +423,7 @@ function PathSelector({
                 Not sure what you need? Get product advice and personal wellness
                 guidance from our team.
               </p>
-              <a className="hw-text-link" href={CONSULTATION_PHONE}>
+              <a className="hw-text-link hw-consultation-cta" href={CONSULTATION_PHONE}>
                 Speak to a Consultant <ArrowUpRight aria-hidden="true" size={17} />
               </a>
             </div>
@@ -292,7 +548,7 @@ function ProductDiscovery({
                   here from the existing shop.
                 </p>
               </div>
-              <a className="hw-button hw-button-dark" href={CONSULTATION_PHONE}>
+              <a className="hw-button hw-button-dark hw-consultation-cta" href={CONSULTATION_PHONE}>
                 Ask for product advice <ArrowUpRight aria-hidden="true" size={17} />
               </a>
             </div>
@@ -457,7 +713,7 @@ function ConsultationSection() {
             <p className="hw-eyebrow">Personal support, made simple</p>
             <h2 id="hw-consult-title">A conversation can be a good first step.</h2>
           </div>
-          <a className="hw-button hw-button-primary" href={CONSULTATION_PHONE}>
+          <a className="hw-button hw-button-primary hw-consultation-cta" href={CONSULTATION_PHONE}>
             Speak to a Consultant <ArrowUpRight aria-hidden="true" size={18} />
           </a>
         </div>
@@ -542,7 +798,7 @@ function FinalCTA({
             <h2 id="hw-final-title">Let’s find a way forward, together.</h2>
             <p>Talk to a consultant for friendly, personal wellness guidance.</p>
             <div className="hw-final-actions">
-              <a className="hw-button hw-button-lime" href={CONSULTATION_PHONE}>
+              <a className="hw-button hw-button-lime hw-consultation-cta" href={CONSULTATION_PHONE}>
                 <Phone aria-hidden="true" size={17} />
                 Speak to a Consultant
               </a>

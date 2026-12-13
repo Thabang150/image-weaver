@@ -239,7 +239,7 @@ function SiteFrame({
             <button type="button" onClick={() => navigateFromHeader("contact")}>Contact</button>
             {isHome ? (
               <>
-                <a className="hw-mobile-nav-call" href="tel:0611478485" onClick={() => setMobileMenuOpen(false)}>
+                <a className="hw-mobile-nav-call hw-consultation-cta" href="tel:0611478485" onClick={() => setMobileMenuOpen(false)}>
                   <Phone aria-hidden="true" size={17} />
                   Speak to a Consultant
                 </a>
@@ -251,7 +251,7 @@ function SiteFrame({
             ) : null}
           </nav>
           {isHome ? (
-            <a className="hw-header-cta" href="tel:0611478485">
+            <a className="hw-header-cta hw-consultation-cta" href="tel:0611478485">
               <span>Speak to a Consultant</span>
               <ArrowUpRight aria-hidden="true" size={17} />
             </a>
@@ -345,7 +345,7 @@ function SiteFrame({
                 </nav>
                 <button
                   type="button"
-                  className="preview-footer-consultation"
+                  className="preview-footer-consultation hw-consultation-cta"
                   onClick={() => onNavigate("consultation")}
                 >
                   Explore consultation

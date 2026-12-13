@@ -37,6 +37,7 @@ import { Brand, ContactActions } from "@/components/wellness";
 import { GuestCheckoutPage } from "@/components/storefront/guest-checkout";
 import { AddressesPage, OrderDetailPage, OrdersPage, TrackingPage } from "@/components/storefront/customer-pages";
 import { PaymentStatePage } from "@/components/storefront/payment-state";
+import { ContactPage, DiscoverPage } from "@/components/storefront/public-pages";
 
 export type PreviewView =
   | "home"
@@ -235,7 +236,6 @@ function SiteFrame({
             <button type="button" onClick={() => navigateFromHeader("home")}>Home</button>
             <button type="button" onClick={() => navigateFromHeader("shop")}>Shop</button>
             <button type="button" onClick={() => navigateFromHeader("journal")}>Discover</button>
-            <button type="button" onClick={() => navigateFromHeader("about")}>Our Story</button>
             <button type="button" onClick={() => navigateFromHeader("contact")}>Contact</button>
             {isHome ? (
               <>
@@ -333,7 +333,6 @@ function SiteFrame({
                   <button type="button" onClick={() => onNavigate("home")}>Home</button>
                   <button type="button" onClick={() => onNavigate("shop")}>Shop</button>
                   <button type="button" onClick={() => onNavigate("journal")}>Discover</button>
-                  <button type="button" onClick={() => onNavigate("about")}>Our Story</button>
                 </nav>
               </section>
               <section className="preview-footer-column">
@@ -588,7 +587,16 @@ export function PreviewSite({
         onBackToCatalogue={onBackToCatalogue}
       />
     );
-  } else if (view === "about" || view === "contact" || view === "consultation" || view === "journal" || view === "faq" || view === "privacy" || view === "terms" || view === "delivery" || view === "returns") {
+  } else if (view === "about" || view === "journal") {
+    content = (
+      <DiscoverPage
+        onNavigate={onNavigate}
+        onSelectProduct={onSelectProduct}
+      />
+    );
+  } else if (view === "contact") {
+    content = <ContactPage onNavigate={onNavigate} />;
+  } else if (view === "consultation" || view === "faq" || view === "privacy" || view === "terms" || view === "delivery" || view === "returns") {
     content = <PublicPage view={view} onNavigate={onNavigate} />;
   } else if (view === "login") {
     content = returnTo === "admin"
@@ -883,32 +891,14 @@ function PreviewHome({
   );
 }
 
-const publicPageCopy: Record<Exclude<PreviewView, "shop" | "home" | "login" | "customer-login" | "admin-login" | "register" | "admin-register" | "admin-forgot-password" | "verify-email" | "account" | "addresses" | "orders" | "order-detail" | "tracking-detail" | "checkout" | "payment-return" | "payment-cancel" | "cart" | "admin" | "forgot-password" | "reset-password">, {
+type PublicInfoView = "consultation" | "faq" | "privacy" | "terms" | "delivery" | "returns";
+
+const publicPageCopy: Record<PublicInfoView, {
   eyebrow: string;
   title: string;
   intro: string;
   sections: Array<{ title: string; copy: string }>;
 }> = {
-  about: {
-    eyebrow: "Our story",
-    title: "Natural care, thoughtfully chosen.",
-    intro: "Healthy Ways SA combines trusted natural wellness products with practical, personal support for everyday wellbeing.",
-    sections: [
-      { title: "Rooted in care", copy: "Our approach is simple: make natural wellness feel understandable, accessible and reassuring." },
-      { title: "Selected with intention", copy: "We focus on useful, clearly presented products and help customers find information before making a choice." },
-      { title: "Here for the journey", copy: "Every wellbeing journey is personal. Our team is available to answer product and order questions with care." },
-    ],
-  },
-  contact: {
-    eyebrow: "Contact Healthy Ways SA",
-    title: "Choose the right team for your enquiry.",
-    intro: "Use the route below that best matches what you need help with.",
-    sections: [
-      { title: "Consultations & Product Guidance", copy: "Need help choosing products or looking for guidance? Contact our consultation team directly." },
-      { title: "General Enquiries & Customer Support", copy: "For order assistance, payment queries, delivery questions, account problems, technical support, or anything unrelated to consultations." },
-      { title: "Choose clearly", copy: "Consultation and product guidance use 061 147 8485. General support uses info@healtywayssa.co.za or 079 687 1118." },
-    ],
-  },
   consultation: {
     eyebrow: "Personal guidance",
     title: "Start a thoughtful wellness conversation.",
@@ -917,16 +907,6 @@ const publicPageCopy: Record<Exclude<PreviewView, "shop" | "home" | "login" | "c
       { title: "Product guidance", copy: "Ask for help understanding product choices, intended use and suitability questions." },
       { title: "Before your enquiry", copy: "Do not send sensitive medical details. A consultation does not replace care from a qualified healthcare professional." },
       { title: "Continue with confidence", copy: "Our team can help clarify product information and connect you with appropriate support." },
-    ],
-  },
-  journal: {
-    eyebrow: "The Healthy Ways journal",
-    title: "Simple ideas for everyday wellbeing.",
-    intro: "Practical reading on natural routines, informed choices and feeling your best.",
-    sections: [
-      { title: "Building a mindful routine", copy: "Small, consistent choices are often more sustainable than dramatic changes. Start with sleep, hydration, movement and balanced nourishment." },
-      { title: "Reading a product label", copy: "Ingredients, serving directions, cautions and quality information help you compare wellness products more clearly." },
-      { title: "Knowing when to ask", copy: "Speak to a qualified healthcare professional if you have a medical condition, take medication or are pregnant or nursing." },
     ],
   },
   faq: {
@@ -982,48 +962,15 @@ const publicPageCopy: Record<Exclude<PreviewView, "shop" | "home" | "login" | "c
   },
 };
 
-function PublicPage({ view, onNavigate }: { view: keyof typeof publicPageCopy; onNavigate: (view: PreviewView) => void }) {
+function PublicPage({ view, onNavigate }: { view: PublicInfoView; onNavigate: (view: PreviewView) => void }) {
   const copy = publicPageCopy[view];
-  if (view === "contact") {
-    return (
-      <main className="wellness-public-page wellness-public-contact">
-        <header className="wellness-public-hero">
-          <p className="preview-section-kicker">{copy.eyebrow}</p>
-          <h1>{copy.title}</h1>
-          <p>{copy.intro}</p>
-        </header>
-        <section className="preview-contact-grid" aria-label="Healthy Ways SA contact routes">
-          <article className="preview-contact-card preview-contact-consultation">
-            <p className="preview-section-kicker">Product guidance</p>
-            <h2>Consultations &amp; Product Guidance</h2>
-            <p>Need help choosing products or looking for guidance? Contact our consultation team directly.</p>
-            <strong>061 147 8485</strong>
-            <a className="preview-contact-action" href="tel:0611478485">Call for a Consultation</a>
-          </article>
-          <article className="preview-contact-card preview-contact-support">
-            <p className="preview-section-kicker">Customer support</p>
-            <h2>General Enquiries &amp; Customer Support</h2>
-            <p>For order assistance, payment queries, delivery questions, account problems, technical support, or anything unrelated to consultations.</p>
-            <a className="preview-contact-email" href="mailto:info@healtywayssa.co.za">info@healtywayssa.co.za</a>
-            <strong>079 687 1118</strong>
-            <div className="preview-contact-actions">
-              <a className="preview-contact-action" href="mailto:info@healtywayssa.co.za">Email Support</a>
-              <a className="preview-contact-action preview-contact-action-secondary" href="tel:0796871118">Call Support</a>
-            </div>
-          </article>
-        </section>
-      </main>
-    );
-  }
   return (
     <main className="wellness-public-page">
       <header className="wellness-public-hero">
         <p className="preview-section-kicker">{copy.eyebrow}</p>
         <h1>{copy.title}</h1>
         <p>{copy.intro}</p>
-        {view === "contact" || view === "consultation" ? (
-          <ContactActions consultation={view === "consultation"} />
-        ) : null}
+        {view === "consultation" ? <ContactActions consultation /> : null}
       </header>
       <section className="wellness-public-grid" aria-label={`${copy.title} information`}>
         {copy.sections.map((section) => (
@@ -1034,7 +981,7 @@ function PublicPage({ view, onNavigate }: { view: keyof typeof publicPageCopy; o
           </article>
         ))}
       </section>
-      {view === "contact" || view === "consultation" ? (
+      {view === "consultation" ? (
         <section className="wellness-public-callout">
           <div>
             <p className="preview-section-kicker">Need product guidance?</p>

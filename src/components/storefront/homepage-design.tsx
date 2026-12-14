@@ -6,7 +6,9 @@ import {
   Check,
   Headphones,
   Leaf,
+  Pause,
   Phone,
+  Play,
   ShoppingBag,
   X,
 } from "lucide-react";
@@ -543,25 +545,20 @@ function ProductDiscovery({
               <button type="button" onClick={onRetryProducts}>Try again</button>
             </div>
           ) : products.length > 0 ? (
-            <div className="hw-product-grid">
-              {products.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  onSelectProduct={onSelectProduct}
-                />
-              ))}
-            </div>
+            <FeaturedProductCarousel
+              products={products}
+              onSelectProduct={onSelectProduct}
+            />
           ) : (
             <div className="hw-catalogue-empty" role="status">
               <div className="hw-empty-illustration" aria-hidden="true">
                 <Leaf size={25} />
               </div>
               <div>
-                <h3>Your catalogue, ready to explore</h3>
+                <h3>No featured products are available right now</h3>
                 <p>
-                  Product images, details, prices and availability will appear
-                  here from the existing shop.
+                  Please check back soon, or speak with a consultant for product
+                  guidance.
                 </p>
               </div>
               <a className="hw-button hw-button-dark hw-consultation-cta" href={CONSULTATION_PHONE}>
@@ -572,6 +569,149 @@ function ProductDiscovery({
         </div>
       </div>
     </section>
+  );
+}
+
+function FeaturedProductCarousel({
+  products,
+  onSelectProduct,
+}: {
+  products: PublicProductListing[];
+  onSelectProduct: (slug: string) => void;
+}) {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const [canScroll, setCanScroll] = useState(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const [autoScrollPaused, setAutoScrollPaused] = useState(false);
+  const [interactionPaused, setInteractionPaused] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
+
+  useEffect(() => {
+    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const updateMotionPreference = () => {
+      setPrefersReducedMotion(motionQuery.matches);
+      if (motionQuery.matches) setAutoScrollPaused(true);
+    };
+
+    updateMotionPreference();
+    motionQuery.addEventListener("change", updateMotionPreference);
+    return () => motionQuery.removeEventListener("change", updateMotionPreference);
+  }, []);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+
+    const updateScrollability = () => {
+      setCanScroll(track.scrollWidth > track.clientWidth + 1);
+    };
+    updateScrollability();
+
+    const resizeObserver = typeof ResizeObserver === "undefined"
+      ? undefined
+      : new ResizeObserver(updateScrollability);
+    resizeObserver?.observe(track);
+    window.addEventListener("resize", updateScrollability);
+
+    const intersectionObserver = typeof IntersectionObserver === "undefined"
+      ? undefined
+      : new IntersectionObserver(([entry]) => {
+          setIsVisible(entry?.isIntersecting === true);
+        });
+    intersectionObserver?.observe(track);
+    if (!intersectionObserver) setIsVisible(true);
+
+    return () => {
+      resizeObserver?.disconnect();
+      intersectionObserver?.disconnect();
+      window.removeEventListener("resize", updateScrollability);
+    };
+  }, [products.length]);
+
+  useEffect(() => {
+    if (
+      !canScroll ||
+      prefersReducedMotion ||
+      autoScrollPaused ||
+      interactionPaused ||
+      !isVisible ||
+      products.length < 2
+    ) {
+      return;
+    }
+
+    const interval = window.setInterval(() => {
+      const track = trackRef.current;
+      const firstCard = track?.querySelector<HTMLElement>(".hw-product-card");
+      if (!track || !firstCard || document.hidden) return;
+
+      const gap = Number.parseFloat(getComputedStyle(track).columnGap) || 0;
+      const step = firstCard.getBoundingClientRect().width + gap;
+      const maxScroll = track.scrollWidth - track.clientWidth;
+      if (maxScroll <= 1) return;
+
+      const nextScroll = track.scrollLeft + step;
+      let target = nextScroll;
+      if (nextScroll >= maxScroll - 2) {
+        target = track.scrollLeft >= maxScroll - 2 ? 0 : maxScroll;
+      }
+      track.scrollTo({ left: target, behavior: "smooth" });
+    }, 4500);
+
+    return () => window.clearInterval(interval);
+  }, [
+    autoScrollPaused,
+    canScroll,
+    interactionPaused,
+    isVisible,
+    prefersReducedMotion,
+    products.length,
+  ]);
+
+  return (
+    <div className="hw-featured-carousel">
+      {canScroll && !prefersReducedMotion ? (
+        <button
+          className="hw-carousel-toggle"
+          type="button"
+          aria-label={`${autoScrollPaused ? "Resume" : "Pause"} featured product auto-scroll`}
+          aria-controls="hw-featured-product-track"
+          aria-pressed={!autoScrollPaused}
+          onClick={() => setAutoScrollPaused((paused) => !paused)}
+        >
+          {autoScrollPaused
+            ? <Play aria-hidden="true" size={15} />
+            : <Pause aria-hidden="true" size={15} />}
+          <span>{autoScrollPaused ? "Resume" : "Pause"}</span>
+        </button>
+      ) : null}
+      <div
+        ref={trackRef}
+        id="hw-featured-product-track"
+        className="hw-product-track"
+        role="region"
+        aria-label="Featured products"
+        tabIndex={0}
+        data-product-count={products.length}
+        onMouseEnter={() => setInteractionPaused(true)}
+        onMouseLeave={() => setInteractionPaused(false)}
+        onFocusCapture={() => setInteractionPaused(true)}
+        onBlurCapture={(event) => {
+          const nextTarget = event.relatedTarget;
+          if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) return;
+          setInteractionPaused(false);
+        }}
+        onTouchStart={() => setAutoScrollPaused(true)}
+      >
+        {products.map((product) => (
+          <ProductCard
+            key={product.id}
+            product={product}
+            onSelectProduct={onSelectProduct}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 

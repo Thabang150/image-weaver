@@ -6,6 +6,7 @@ import { AdminPanel } from "@/components/storefront/admin";
 import { CartPage, CartSheet, CartTrigger, useOptionalCart } from "@/components/storefront/cart";
 import { Catalogue } from "@/components/storefront/catalogue";
 import { AddressLocationFields } from "@/components/storefront/address-autocomplete";
+import { getAvailableFeaturedProducts } from "@/components/storefront/featured-products-carousel";
 import { HomepageDesign } from "@/components/storefront/homepage-design";
 import { Button } from "@/components/ui/button";
 import {
@@ -31,7 +32,7 @@ import {
 } from "@/lib/api/auth";
 import { isAdminUser } from "@/lib/auth/authorization";
 import { ordersApi } from "@/lib/api/orders";
-import { catalogueApi, getSellingPriceCents } from "@/lib/api/catalogue";
+import { catalogueApi } from "@/lib/api/catalogue";
 import { formatZarCents } from "@/lib/money";
 import { Brand, ContactActions } from "@/components/wellness";
 import { GuestCheckoutPage } from "@/components/storefront/guest-checkout";
@@ -867,14 +868,7 @@ function PreviewHome({
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });
-  const featuredProducts = featured.data?.products
-    .filter((product) =>
-      product.isAvailable === true &&
-      typeof product.stockQuantity === "number" &&
-      product.stockQuantity > 0 &&
-      getSellingPriceCents(product) !== undefined
-    )
-    .slice(0, 4) ?? [];
+  const featuredProducts = getAvailableFeaturedProducts(featured.data?.products ?? []);
   return (
     <HomepageDesign
       categories={categories.data?.categories ?? []}

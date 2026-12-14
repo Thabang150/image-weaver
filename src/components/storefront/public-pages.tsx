@@ -1,81 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, ArrowUpRight, Leaf } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
 
-import { ProductPrice } from "@/components/storefront/catalogue";
+import {
+  FeaturedProductsCarousel,
+  getAvailableFeaturedProducts,
+} from "@/components/storefront/featured-products-carousel";
 import { Button } from "@/components/ui/button";
-import {
-  catalogueApi,
-  getSellingPriceCents,
-  type PublicProductListing,
-} from "@/lib/api/catalogue";
+import { catalogueApi } from "@/lib/api/catalogue";
 import { shouldRetryApiQuery } from "@/lib/api/client";
-import {
-  getPrimaryProductImageUrl,
-  getResponsiveProductImage,
-} from "@/lib/image-url";
 
 import "./public-pages.css";
 
 const CONSULTATION_PHONE = "tel:0611478485";
 const SUPPORT_PHONE = "tel:0796871118";
 const SUPPORT_EMAIL = "mailto:info@healtywayssa.co.za";
-
-function DiscoverProductCard({
-  product,
-  onSelectProduct,
-}: {
-  product: PublicProductListing;
-  onSelectProduct: (slug: string) => void;
-}) {
-  const [imageFailed, setImageFailed] = useState(false);
-  const imageUrl = getPrimaryProductImageUrl(product.primaryImageReference);
-  const responsiveImage = imageUrl
-    ? getResponsiveProductImage(imageUrl, [320, 480, 640], { crop: "limit" })
-    : undefined;
-
-  return (
-    <article className="hw-discover-product-card">
-      <button
-        type="button"
-        className="hw-discover-product-image"
-        aria-label={`View details for ${product.name}`}
-        onClick={() => onSelectProduct(product.slug)}
-      >
-        {imageUrl && !imageFailed ? (
-          <img
-            src={responsiveImage?.src ?? imageUrl}
-            srcSet={responsiveImage?.srcSet}
-            sizes="(max-width: 640px) 100vw, (max-width: 1000px) 50vw, 25vw"
-            alt={product.name}
-            loading="lazy"
-            onError={() => setImageFailed(true)}
-          />
-        ) : (
-          <span className="hw-discover-product-fallback" role="img" aria-label={`${product.name} image unavailable`}>
-            <Leaf aria-hidden="true" size={28} />
-            <span>Product image unavailable</span>
-          </span>
-        )}
-      </button>
-      <div className="hw-discover-product-copy">
-        <p className="hw-discover-product-category">{product.category.name}</p>
-        <h3>{product.name}</h3>
-        {product.shortDescription.trim() ? (
-          <p className="hw-discover-product-description">{product.shortDescription}</p>
-        ) : null}
-        <ProductPrice product={product} className="hw-discover-product-price" />
-        <button
-          type="button"
-          className="hw-discover-product-link"
-          onClick={() => onSelectProduct(product.slug)}
-        >
-          View product <ArrowUpRight aria-hidden="true" size={16} />
-        </button>
-      </div>
-    </article>
-  );
-}
 
 export function DiscoverPage({
   onNavigate,
@@ -96,16 +34,7 @@ export function DiscoverPage({
     refetchOnReconnect: false,
     refetchOnWindowFocus: false,
   });
-  const products =
-    productsQuery.data?.products
-      .filter(
-        (product) =>
-          product.isAvailable === true &&
-          typeof product.stockQuantity === "number" &&
-          product.stockQuantity > 0 &&
-          getSellingPriceCents(product) !== undefined,
-      )
-      .slice(0, 4) ?? [];
+  const products = getAvailableFeaturedProducts(productsQuery.data?.products ?? []);
 
   return (
     <main className="hw-public-page hw-discover-page">
@@ -222,15 +151,10 @@ export function DiscoverPage({
             </Button>
           </div>
         ) : products.length > 0 ? (
-          <div className="hw-discover-products">
-            {products.map((product) => (
-              <DiscoverProductCard
-                key={product.id}
-                product={product}
-                onSelectProduct={onSelectProduct}
-              />
-            ))}
-          </div>
+          <FeaturedProductsCarousel
+            products={products}
+            onSelectProduct={onSelectProduct}
+          />
         ) : (
           <p className="hw-discover-query-message">
             No currently available products are shown here. Visit the Shop for the latest

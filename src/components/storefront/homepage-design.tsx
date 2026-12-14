@@ -6,27 +6,13 @@ import {
   Check,
   Headphones,
   Leaf,
-  Pause,
   Phone,
-  Play,
   ShoppingBag,
   X,
 } from "lucide-react";
 
-import { CartAddButton } from "@/components/storefront/cart";
-import {
-  ProductPrice,
-  ProductStockNotice,
-} from "@/components/storefront/catalogue";
-import {
-  getSellingPriceCents,
-  type PublicCategory,
-  type PublicProductListing,
-} from "@/lib/api/catalogue";
-import {
-  getPrimaryProductImageUrl,
-  getResponsiveProductImage,
-} from "@/lib/image-url";
+import { FeaturedProductsCarousel } from "@/components/storefront/featured-products-carousel";
+import type { PublicCategory, PublicProductListing } from "@/lib/api/catalogue";
 
 const CONSULTATION_PHONE = "tel:0611478485";
 const SUPPORT_PHONE = "tel:0796871118";
@@ -545,9 +531,10 @@ function ProductDiscovery({
               <button type="button" onClick={onRetryProducts}>Try again</button>
             </div>
           ) : products.length > 0 ? (
-            <FeaturedProductCarousel
+            <FeaturedProductsCarousel
               products={products}
               onSelectProduct={onSelectProduct}
+              showAddToCart
             />
           ) : (
             <div className="hw-catalogue-empty" role="status">
@@ -569,247 +556,6 @@ function ProductDiscovery({
         </div>
       </div>
     </section>
-  );
-}
-
-function FeaturedProductCarousel({
-  products,
-  onSelectProduct,
-}: {
-  products: PublicProductListing[];
-  onSelectProduct: (slug: string) => void;
-}) {
-  const trackRef = useRef<HTMLDivElement>(null);
-  const [canScroll, setCanScroll] = useState(false);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-  const [autoScrollPaused, setAutoScrollPaused] = useState(false);
-  const [interactionPaused, setInteractionPaused] = useState(false);
-  const [isVisible, setIsVisible] = useState(false);
-
-  useEffect(() => {
-    const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const updateMotionPreference = () => {
-      setPrefersReducedMotion(motionQuery.matches);
-      if (motionQuery.matches) setAutoScrollPaused(true);
-    };
-
-    updateMotionPreference();
-    motionQuery.addEventListener("change", updateMotionPreference);
-    return () => motionQuery.removeEventListener("change", updateMotionPreference);
-  }, []);
-
-  useEffect(() => {
-    const track = trackRef.current;
-    if (!track) return;
-
-    const updateScrollability = () => {
-      setCanScroll(track.scrollWidth > track.clientWidth + 1);
-    };
-    updateScrollability();
-
-    const resizeObserver = typeof ResizeObserver === "undefined"
-      ? undefined
-      : new ResizeObserver(updateScrollability);
-    resizeObserver?.observe(track);
-    window.addEventListener("resize", updateScrollability);
-
-    const intersectionObserver = typeof IntersectionObserver === "undefined"
-      ? undefined
-      : new IntersectionObserver(([entry]) => {
-          setIsVisible(entry?.isIntersecting === true);
-        });
-    intersectionObserver?.observe(track);
-    if (!intersectionObserver) setIsVisible(true);
-
-    return () => {
-      resizeObserver?.disconnect();
-      intersectionObserver?.disconnect();
-      window.removeEventListener("resize", updateScrollability);
-    };
-  }, [products.length]);
-
-  useEffect(() => {
-    if (
-      !canScroll ||
-      prefersReducedMotion ||
-      autoScrollPaused ||
-      interactionPaused ||
-      !isVisible ||
-      products.length < 2
-    ) {
-      return;
-    }
-
-    const interval = window.setInterval(() => {
-      const track = trackRef.current;
-      const firstCard = track?.querySelector<HTMLElement>(".hw-product-card");
-      if (!track || !firstCard || document.hidden) return;
-
-      const gap = Number.parseFloat(getComputedStyle(track).columnGap) || 0;
-      const step = firstCard.getBoundingClientRect().width + gap;
-      const maxScroll = track.scrollWidth - track.clientWidth;
-      if (maxScroll <= 1) return;
-
-      const nextScroll = track.scrollLeft + step;
-      let target = nextScroll;
-      if (nextScroll >= maxScroll - 2) {
-        target = track.scrollLeft >= maxScroll - 2 ? 0 : maxScroll;
-      }
-      track.scrollTo({ left: target, behavior: "smooth" });
-    }, 4500);
-
-    return () => window.clearInterval(interval);
-  }, [
-    autoScrollPaused,
-    canScroll,
-    interactionPaused,
-    isVisible,
-    prefersReducedMotion,
-    products.length,
-  ]);
-
-  return (
-    <div className="hw-featured-carousel">
-      {canScroll && !prefersReducedMotion ? (
-        <button
-          className="hw-carousel-toggle"
-          type="button"
-          aria-label={`${autoScrollPaused ? "Resume" : "Pause"} featured product auto-scroll`}
-          aria-controls="hw-featured-product-track"
-          aria-pressed={!autoScrollPaused}
-          onClick={() => setAutoScrollPaused((paused) => !paused)}
-        >
-          {autoScrollPaused
-            ? <Play aria-hidden="true" size={15} />
-            : <Pause aria-hidden="true" size={15} />}
-          <span>{autoScrollPaused ? "Resume" : "Pause"}</span>
-        </button>
-      ) : null}
-      <div
-        ref={trackRef}
-        id="hw-featured-product-track"
-        className="hw-product-track"
-        role="region"
-        aria-label="Featured products"
-        tabIndex={0}
-        data-product-count={products.length}
-        onMouseEnter={() => setInteractionPaused(true)}
-        onMouseLeave={() => setInteractionPaused(false)}
-        onFocusCapture={() => setInteractionPaused(true)}
-        onBlurCapture={(event) => {
-          const nextTarget = event.relatedTarget;
-          if (nextTarget instanceof Node && event.currentTarget.contains(nextTarget)) return;
-          setInteractionPaused(false);
-        }}
-        onTouchStart={() => setAutoScrollPaused(true)}
-      >
-        {products.map((product) => (
-          <ProductCard
-            key={product.id}
-            product={product}
-            onSelectProduct={onSelectProduct}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function ProductCard({
-  product,
-  onSelectProduct,
-}: {
-  product: PublicProductListing;
-  onSelectProduct: (slug: string) => void;
-}) {
-  const sellingPriceCents = getSellingPriceCents(product);
-
-  return (
-    <article className="hw-product-card">
-      <button
-        className="hw-product-image-wrap"
-        type="button"
-        onClick={() => onSelectProduct(product.slug)}
-        aria-label={`View ${product.name}`}
-      >
-        <ProductImage product={product} />
-      </button>
-      <div className="hw-product-content">
-        <p className="hw-product-category">{product.category.name}</p>
-        <button
-          className="hw-product-name"
-          type="button"
-          onClick={() => onSelectProduct(product.slug)}
-        >
-          {product.name}
-        </button>
-        <p className="hw-product-description">{product.shortDescription}</p>
-        <ProductStockNotice product={product} />
-        <ProductPrice product={product} className="hw-product-price" />
-        <div className="hw-product-actions">
-          <button
-            type="button"
-            onClick={() => onSelectProduct(product.slug)}
-          >
-            View product
-          </button>
-          <CartAddButton
-            product={{
-              id: product.id,
-              name: product.name,
-              slug: product.slug,
-              ...(sellingPriceCents === undefined
-                ? {}
-                : { priceCents: sellingPriceCents }),
-              ...(product.stockQuantity === undefined
-                ? {}
-                : { stockQuantity: product.stockQuantity }),
-              isAvailable: product.isAvailable,
-            }}
-            quantity={1}
-            disabled={sellingPriceCents === undefined}
-          >
-            Add to cart
-          </CartAddButton>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function ProductImage({ product }: { product: PublicProductListing }) {
-  const [failed, setFailed] = useState(false);
-  const [useOriginal, setUseOriginal] = useState(false);
-  const image = getPrimaryProductImageUrl(product.primaryImageReference);
-  const responsiveImage = image
-    ? getResponsiveProductImage(image, [320, 480, 640], { aspectRatio: 1.18 })
-    : undefined;
-
-  if (!image || failed) {
-    return (
-      <span className="hw-product-image-fallback" role="img" aria-label={`${product.name} image unavailable`}>
-        Image unavailable
-      </span>
-    );
-  }
-
-  return (
-    <img
-      src={useOriginal ? image : responsiveImage?.src ?? image}
-      srcSet={useOriginal ? undefined : responsiveImage?.srcSet}
-      sizes="(max-width: 760px) calc(100vw - 48px), 280px"
-      alt={product.name}
-      width={480}
-      height={406}
-      loading="lazy"
-      onError={() => {
-        if (!useOriginal && responsiveImage) {
-          setUseOriginal(true);
-          return;
-        }
-        setFailed(true);
-      }}
-    />
   );
 }
 
